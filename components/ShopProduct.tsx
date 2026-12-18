@@ -171,7 +171,8 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
   const { products } = useCatalogue();
   const { add } = useCart();
   const consent = useAnalyticsConsent();
-  const [variant, setVariant] = useState(initial);
+  const [variantId, setVariantId] = useState(initial.id);
+  const variant = product.variants.find(v => v.id === variantId) ?? initial;
   const [quantity, setQuantity] = useState(1);
   const illustration = product.id === "42129" ? "/hero.webp" : "";
   const photos = Array.from(new Set([illustration, ...product.images, ...product.variants.map(v => v.image)].filter(Boolean)));
@@ -190,7 +191,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
 
   function select(next: Variant) {
     if (variant.id === next.id) return;
-    setVariant(next);
+    setVariantId(next.id);
     setQuantity(1);
     if (variant.image !== next.image) setPhoto(Math.max(0, photos.indexOf(next.image)));
     trackVariant(product, next);

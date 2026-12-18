@@ -1,14 +1,9 @@
-import Shop from "@/components/Shop";
-import { CartProvider } from "@/components/Cart";
-import { getCatalog } from "@/lib/odoo-prices";
+import LiveShop from "@/components/LiveShop";
+import { getPriceSnapshot } from "@/lib/odoo-prices";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const catalogue = await getCatalog();
-  return (
-    <CartProvider catalogue={catalogue}>
-      <Shop catalogue={catalogue} />
-    </CartProvider>
-  );
+  const {catalogue, status} = await getPriceSnapshot();
+  return <LiveShop initial={catalogue} enabled={status.checkedAt !== null} />;
 }

@@ -85,6 +85,7 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
   const pending = useRef(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const latestLines = useRef<CartLine[]>([]);
+  const hydrated = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -101,7 +102,23 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
       setNote(consultationNote(event, products));
       setScreen("consultation");
     }
-    restore();
+    if (!hydrated.current) {
+      restore();
+      hydrated.current = true;
+    } else {
+      // Reprice in memory even if this browser blocks localStorage.
+      const previous = latestLines.current;
+      const next = previous.flatMap(line => {
+        const product = products.get(line.product.id);
+        const variant = product?.variants.find(item => item.id === line.variant.id);
+        return product && variant?.status === "Còn hàng"
+          ? [{ product, variant, quantity: line.quantity }] : [];
+      });
+      if (previous.length !== next.length || next.some((line, i) => line.variant.price !== previous[i].variant.price)) {
+        setNotice("Giá hoặc tình trạng sản phẩm vừa thay đổi. Vui lòng kiểm tra lại giỏ hàng.");
+        saveCart(next);
+      }
+    }
     window.addEventListener("storage", sync);
     window.addEventListener("guo-consult", consult);
     return () => {

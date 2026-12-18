@@ -44,6 +44,20 @@ Biểu mẫu Odoo dùng các trường `contact_name`, `phone`, `name`, `descrip
 
 **Giá và tồn kho.** Khi có quyền API, máy chủ gọi `product.template/search_read` theo mã hàng và lưu kết quả 60 giây. Giá VND, trạng thái lưu trữ và cho phép bán được kiểm tra ở cả trang hiển thị lẫn lúc gửi. Không đọc số lượng kho. Nếu chưa cấp quyền hoặc máy chủ không phản hồi, ứng dụng dùng bảng giá trong mã nguồn. Cần xác nhận lại giá và hàng trong Odoo khi tiếp nhận yêu cầu. Không tự nhập lại tệp dữ liệu dưới mã ngoài khác vì sẽ tạo bản ghi trùng.
 
+### Kiểm tra đồng bộ giá
+
+Mỗi máy chủ Vercel dùng lại kết quả đọc Odoo trong 60 giây. Trang đang mở kiểm tra bảng giá mỗi phút và khi người dùng quay lại sau thời gian dài. Khi đồng bộ đầy đủ, trang cập nhật danh sách, quy cách đang chọn và giỏ hàng. Lượt làm mới tự động không tạo sự kiện xem sản phẩm mới.
+
+Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.app/api/prices) để kiểm tra. Trường `checkedAt` ghi thời điểm kiểm tra theo UTC, `synced` đếm mã khớp duy nhất có giá VND hợp lệ, `total` đếm toàn bộ mã. Dữ liệu chỉ chứa các trường dành cho cửa hàng.
+
+| Giá trị `source` | Ý nghĩa |
+| --- | --- |
+| `odoo` | Tất cả mã đã được đối chiếu với Odoo |
+| `partial` | Một phần mã bị thiếu, trùng hoặc chưa có giá hợp lệ. Đối chiếu tham chiếu nội bộ trong Odoo |
+| `local` | Dùng bảng giá dự phòng. Nếu `checkedAt` trống, kiểm tra cấu hình. Nếu đã có thời điểm kiểm tra, xem nhật ký Vercel theo cụm `[GUO prices]` |
+
+Khóa chỉ đọc có thời hạn. Trước khi khóa hết hạn, tạo khóa chỉ đọc mới trong **Odoo → Tùy chọn của tôi → Bảo mật**, cập nhật biến bí mật `ODOO_PRICES_API_KEY` cho Production và triển khai lại. Xác minh số mã đồng bộ rồi thu hồi khóa cũ. Không dùng biến có tiền tố `NEXT_PUBLIC_` cho khóa.
+
 ## Đọc hành vi trong Google Analytics
 
 Trong **Khám phá → GUO | Sản phẩm và mối quan tâm**, dùng cùng một khoảng thời gian khi so sánh các thẻ. Mặc định là 28 ngày trọn vẹn gần nhất. Dùng **Thời gian thực** nếu kiểm tra dữ liệu vừa gửi.

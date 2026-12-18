@@ -36,7 +36,7 @@ async function describeOrder(lines: unknown[]) {
     if (!product || !variant || variant.status !== 'Còn hàng') {
       throw new InvalidInput('Có sản phẩm chưa sẵn sàng để đặt. Vui lòng kiểm tra giỏ hàng.');
     }
-    if ('price' in line && line.price !== variant.price) {
+    if (!('price' in line) || line.price !== variant.price) {
       throw new InvalidInput('Giá sản phẩm đã thay đổi. Vui lòng tải lại trang và kiểm tra giỏ hàng.');
     }
     const quantity = line.quantity;
