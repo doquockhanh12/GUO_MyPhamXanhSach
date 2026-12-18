@@ -290,6 +290,7 @@ html:has(.shop-dialog[open]) { overflow: hidden; }
 .shop-footer { background: #f4eef0; color: var(--guo-berry); }
 .shop-footer-inner { display: flex; align-items: center; gap: 14px 36px; padding-block: 40px; font-size: 14px; flex-wrap: wrap; }
 .shop-footer .guo-logo { margin-right: auto; }
+.shop-project-note { margin: 0; padding: 0 20px 24px; text-align: center; font-size: 12px; line-height: 1.7; }
 
 .shop-big-photo .shop-illustration { object-fit: cover; }
 .shop-big-photo .shop-caption {

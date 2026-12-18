@@ -200,6 +200,7 @@ export function ShopFooter({ onBrowse }: Pick<Props, "onBrowse">) {
         <button onClick={() => window.dispatchEvent(new Event("guo-consent"))}>Quyền riêng tư</button>
         <a href="#trang-chu">Lên đầu trang ↑</a>
       </div>
+      <p className="shop-project-note">Website thực hành thuộc đồ án EC213. Yêu cầu được ghi nhận trong hệ thống Odoo phục vụ học tập.</p>
     </footer>
   );
 }

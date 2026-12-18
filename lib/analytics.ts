@@ -2,9 +2,9 @@ import type { CartLine, Product, Variant } from "@/lib/types";
 
 export type InterestTopic = "price" | "ingredients" | "benefits" | "reviews" | "shipping" | "promotion";
 export type PriorityTopic = InterestTopic | "other";
-type PriceTool = "sort_asc" | "sort_desc" | "range";
+type PriceTool = "sort_asc" | "sort_desc" | "range_under_150k" | "range_150k_300k" | "range_300k_500k" | "range_from_500k";
 
-const measurementId = process.env.NEXT_PUBLIC_GA_ID ?? "G-NMBFM99PT3";
+const measurementId = process.env.NEXT_PUBLIC_GA_ID ?? "";
 const denied = {
   analytics_storage: "denied",
   ad_storage: "denied",
@@ -35,7 +35,6 @@ function clearCookies() {
 export function setAnalyticsConsent(allowed: boolean) {
   if (typeof window === "undefined" || enabled === allowed) return;
   if (!/^G-[A-Z0-9]+$/.test(measurementId)) return;
-  if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && !process.env.NEXT_PUBLIC_GA_ID) return;
 
   enabled = allowed;
   window[`ga-disable-${measurementId}`] = !allowed;

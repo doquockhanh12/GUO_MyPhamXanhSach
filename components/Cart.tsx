@@ -378,9 +378,9 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
                   {formVisible ? (
                     <p className={styles.privacy}>
                       <LockKeyhole size={16} />
-                      <span>GUO lưu thông tin trên Odoo để {order
-                        ? "liên hệ xác nhận đơn và phí giao hàng. Bạn chưa cần thanh toán."
-                        : "liên hệ tư vấn theo yêu cầu của bạn."}</span>
+                      <span>Đây là trang thực hành. Thông tin được lưu trên Odoo để {order
+                        ? "xử lý yêu cầu đặt hàng. Chưa phát sinh thanh toán."
+                        : "xử lý yêu cầu tư vấn. Vui lòng không gửi thông tin sức khỏe."}</span>
                     </p>
                   ) : (
                     <p>GUO sẽ liên hệ xác nhận đơn hàng và phí giao hàng. Bạn chưa cần thanh toán.</p>

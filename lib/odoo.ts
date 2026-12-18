@@ -8,8 +8,6 @@ export type Lead = {
   description: string;
 };
 
-const defaultSite = 'https://edu-uit-crm-guo-ec213.odoo.com';
-
 // A POST whose response was lost may have reached the CRM. Never replay
 // such a write via a second transport.
 export type Delivery = 'created' | 'unavailable' | 'uncertain';
@@ -91,8 +89,10 @@ function json2Import(lead: Lead, requestId: string): Promise<Delivery> {
 
 export async function submitLead(lead: Lead, requestId: string): Promise<Delivery> {
   try {
+    // Builds without a CRM configuration must never write to the live store.
+    if (!process.env.ODOO_URL) return 'unavailable';
     if (process.env.ODOO_API_KEY?.trim()) return await json2Import(lead, requestId);
-    const site = new URL(process.env.ODOO_URL || defaultSite);
+    const site = new URL(process.env.ODOO_URL);
     if (site.protocol !== 'https:' || site.username || site.password) return 'unavailable';
     return await websiteForm(site, lead);
   } catch {

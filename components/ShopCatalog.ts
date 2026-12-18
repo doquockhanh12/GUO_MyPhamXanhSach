@@ -31,12 +31,12 @@ export function useCatalogue() {
 export const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 
 export const priceRanges = [
-  { label: "Khoảng giá", min: 0, max: Infinity },
-  { label: "Dưới 150.000 ₫", min: 0, max: 150000 },
-  { label: "150.000 đến dưới 300.000 ₫", min: 150000, max: 300000 },
-  { label: "300.000 đến dưới 500.000 ₫", min: 300000, max: 500000 },
-  { label: "Từ 500.000 ₫", min: 500000, max: Infinity },
-];
+  { label: "Khoảng giá", min: 0, max: Infinity, topic: null },
+  { label: "Dưới 150.000 ₫", min: 0, max: 150000, topic: "range_under_150k" },
+  { label: "150.000 đến dưới 300.000 ₫", min: 150000, max: 300000, topic: "range_150k_300k" },
+  { label: "300.000 đến dưới 500.000 ₫", min: 300000, max: 500000, topic: "range_300k_500k" },
+  { label: "Từ 500.000 ₫", min: 500000, max: Infinity, topic: "range_from_500k" },
+] as const;
 
 export function chooseVariant(variants: Variant[]) {
   const available = variants.filter(v => v.status === "Còn hàng");

@@ -152,7 +152,8 @@ function Storefront() {
                 <FilterSelect price options={priceRanges.map(r => r.label)} value={range} update={value => {
                   setRange(value);
                   setLimit(pageSize);
-                  if (value) trackPriceTool("range");
+                  const topic = priceRanges[value]?.topic;
+                  if (topic) trackPriceTool(topic);
                 }} />
                 <FilterSelect options={sorts} value={sort} update={value => {
                   setSort(value);
