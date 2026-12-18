@@ -1,0 +1,452 @@
+"use client";
+
+import Image from "next/image";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft, ArrowRight, Check, LoaderCircle, LockKeyhole, Minus, Plus,
+  ShoppingBag, Trash2, X,
+} from "lucide-react";
+import { trackCart, trackCheckout, trackLead } from "@/lib/analytics";
+import type { CartLine, Product, Variant } from "@/lib/types";
+import { currency as vnd } from "./ShopCatalog";
+import styles from "./Cart.module.css";
+
+type CartContextValue = {
+  count: number;
+  openCart: () => void;
+  add: (product: Product, variant: Variant, quantity: number) => void;
+};
+
+type RequestKind = "order" | "consultation";
+type Screen = "cart" | RequestKind;
+type Receipt = { kind: RequestKind; reference: string };
+type StoredLine = { productId: string; variantId: string; quantity: number };
+
+const CartContext = createContext<CartContextValue | null>(null);
+const storageKey = "guo.cart.v1";
+const maxLines = 50;
+const maxQuantity = 99;
+
+function toStoredLine({ product, variant, quantity }: CartLine): StoredLine {
+  return { productId: product.id, variantId: variant.id, quantity };
+}
+
+function readCart(products: ReadonlyMap<string, Product>): CartLine[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (!Array.isArray(stored)) return [];
+    const items = new Map<string, CartLine>();
+    for (const row of stored) {
+      const product = products.get(row?.productId);
+      const variant = product?.variants.find(option => option.id === row.variantId);
+      if (!product || !variant || variant.status !== "Còn hàng") continue;
+      if (!Number.isInteger(row.quantity) || row.quantity < 1) continue;
+      items.set(variant.id, { product, variant, quantity: Math.min(row.quantity, maxQuantity) });
+      if (items.size === maxLines) break;
+    }
+    return Array.from(items.values());
+  } catch {
+    return [];
+  }
+}
+
+function consultationNote(event: Event, products: ReadonlyMap<string, Product>) {
+  const detail = (event as CustomEvent<Partial<StoredLine>>).detail;
+  const product = detail?.productId && products.get(detail.productId);
+  if (!product) return "";
+  const option = product.variants.find(variant => variant.id === detail.variantId);
+  const choice = option && product.variants.length > 1 ? " (" + option.name + ")" : "";
+  return "Mình muốn được tư vấn về " + product.name + choice + ".";
+}
+
+export function useCart() {
+  const cart = useContext(CartContext);
+  if (!cart) throw new Error("useCart cần nằm trong CartProvider.");
+  return cart;
+}
+
+export function CartProvider({ children, catalogue }: { children: ReactNode; catalogue: Product[] }) {
+  const products = useMemo(() => new Map(catalogue.map(p => [p.id, p])), [catalogue]);
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const [notice, setNotice] = useState("");
+  const [note, setNote] = useState("");
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [posting, setPosting] = useState(false);
+  const pending = useRef(false);
+  const attempt = useRef<{ body: string; id: string } | null>(null);
+  const latestLines = useRef<CartLine[]>([]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    function restore() {
+      latestLines.current = readCart(products);
+      setLines(latestLines.current);
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) restore();
+    }
+    function consult(event: Event) {
+      if (pending.current) return;
+      setNote(consultationNote(event, products));
+      setScreen("consultation");
+    }
+    restore();
+    window.addEventListener("storage", sync);
+    window.addEventListener("guo-consult", consult);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("guo-consult", consult);
+    };
+  }, [products]);
+
+  const isOpen = screen !== null;
+  useEffect(() => {
+    const panel = dialog.current;
+    if (!isOpen || !panel) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.showModal();
+    return () => {
+      panel.close();
+      document.body.style.overflow = overflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (screen) title.current?.focus();
+  }, [screen, receipt]);
+
+  function saveCart(next: CartLine[]) {
+    latestLines.current = next;
+    setLines(next);
+    try {
+      if (next.length) localStorage.setItem(storageKey, JSON.stringify(next.map(toStoredLine)));
+      else localStorage.removeItem(storageKey);
+    } catch {
+      // Buying still works in a tab with local storage disabled.
+    }
+  }
+
+  function changeQuantity(product: Product, variant: Variant, delta: number) {
+    if (pending.current || !Number.isInteger(delta) || !delta) return;
+    const current = latestLines.current;
+    const existing = current.find(line => line.variant.id === variant.id);
+    setNotice("");
+    if (variant.status !== "Còn hàng") {
+      setNotice("Lựa chọn này chưa sẵn sàng để đặt hàng.");
+      return;
+    }
+    if (!existing && current.length >= maxLines) {
+      setNotice("Một đơn có tối đa 50 lựa chọn. Bạn hãy bớt một sản phẩm trước khi thêm.");
+      return;
+    }
+    const previous = existing?.quantity ?? 0;
+    const quantity = Math.max(0, Math.min(maxQuantity, previous + delta));
+    if (previous + delta > maxQuantity) {
+      setNotice("Giỏ hàng đã đạt giới hạn 99 sản phẩm cho lựa chọn này.");
+    }
+    if (quantity === previous) return;
+    const updated = { product, variant, quantity };
+    const next = existing
+      ? current.map(line => line === existing ? updated : line).filter(line => line.quantity > 0)
+      : [...current, updated];
+    saveCart(next);
+    trackCart(quantity > previous ? "add_to_cart" : "remove_from_cart", {
+      ...updated, quantity: Math.abs(quantity - previous),
+    });
+  }
+
+  function add(product: Product, variant: Variant, quantity: number) {
+    if (pending.current || quantity < 1) return;
+    changeQuantity(product, variant, quantity);
+    setScreen("cart");
+  }
+
+  function close() {
+    if (pending.current) return;
+    setScreen(null);
+    setReceipt(null);
+    setNotice("");
+    setNote("");
+    attempt.current = null;
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || !screen || screen === "cart") return;
+    const isOrder = screen === "order";
+    if (isOrder && !lines.length) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const read = (field: string) => String(data.get(field) ?? "").trim();
+    const name = read("name");
+    const phone = read("phone").replace(/[\s().-]/g, "");
+    const address = read("address");
+    const email = read("email");
+    const message = read("message");
+    function invalid(field: string, reason: string) {
+      const input = form.elements.namedItem(field) as HTMLInputElement | HTMLTextAreaElement;
+      input.setCustomValidity(reason);
+      input.reportValidity();
+    }
+
+    setNotice("");
+    if (name.length < 2) return invalid("name", "Nhập họ tên có ít nhất 2 ký tự.");
+    if (!/^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/.test(phone)) {
+      return invalid("phone", "Nhập số điện thoại Việt Nam bắt đầu bằng 0 hoặc +84.");
+    }
+    if (email && !/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/.test(email)) {
+      return invalid("email", "Kiểm tra lại địa chỉ email của bạn.");
+    }
+    if (isOrder && address.length < 6) return invalid("address", "Nhập địa chỉ giao hàng đầy đủ.");
+    const payload = {
+      kind: screen, name, phone,
+      email: email || undefined,
+      address: isOrder ? address : undefined,
+      message: message || undefined,
+      lines: isOrder ? lines.map(line => ({ ...toStoredLine(line), price: line.variant.price })) : [],
+    };
+    const body = JSON.stringify(payload);
+    if (attempt.current?.body !== body) {
+      attempt.current = { body, id: crypto.randomUUID() };
+    }
+    pending.current = true;
+    setPosting(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch("/api/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, requestId: attempt.current.id }),
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || typeof result.reference !== "string" || !result.reference) {
+        setNotice(typeof result?.error === "string" ? result.error : "GUO chưa nhận được yêu cầu. Vui lòng thử lại.");
+        return;
+      }
+      if (isOrder) {
+        // A second tab may have added items while the order was being submitted.
+        const submitted = new Map(lines.map(line => [line.variant.id, line.quantity]));
+        const remaining = latestLines.current.map(line => ({
+          ...line, quantity: line.quantity - (submitted.get(line.variant.id) ?? 0),
+        }));
+        saveCart(remaining.filter(line => line.quantity > 0));
+      }
+      attempt.current = null;
+      setReceipt({ kind: screen, reference: result.reference });
+    } catch {
+      setNotice("Chưa nhận được xác nhận từ GUO. Hãy kiểm tra kết nối và gửi lại yêu cầu này.");
+      return;
+    } finally {
+      window.clearTimeout(timer);
+      pending.current = false;
+      setPosting(false);
+    }
+    trackLead(screen);
+  }
+
+  const count = lines.reduce((total, line) => total + line.quantity, 0);
+  const subtotal = lines.reduce((total, line) => total + line.variant.price * line.quantity, 0);
+  const order = screen === "order";
+  const formVisible = order || screen === "consultation";
+  const heading = { cart: "Giỏ hàng", order: "Thông tin đặt hàng", consultation: "Tư vấn sản phẩm" };
+  const displayEmpty = !lines.length && screen !== "consultation" && !posting;
+
+  function goBack() {
+    setNotice("");
+    setScreen("cart");
+  }
+
+  return (
+    <CartContext.Provider value={{ count, openCart: () => setScreen("cart"), add }}>
+      {children}
+      {screen && (
+        <dialog
+          ref={dialog}
+          aria-labelledby="guo-cart-title"
+          className={styles.dialog}
+          onCancel={event => { event.preventDefault(); close(); }}
+          onClick={event => { if (event.target === event.currentTarget) close(); }}
+        >
+          <div className={styles.panel}>
+            <header className={styles.head}>
+              {order && !receipt && (
+                <button type="button" className={styles.icon} onClick={goBack} disabled={posting} aria-label="Về giỏ hàng">
+                  <ArrowLeft size={21} />
+                </button>
+              )}
+              <h2 id="guo-cart-title" ref={title} tabIndex={-1}>
+                {receipt ? "Đã nhận yêu cầu" : heading[screen]}
+                {screen === "cart" && count > 0 && <span> ({count})</span>}
+              </h2>
+              <button type="button" className={styles.icon} onClick={close} disabled={posting} aria-label="Đóng">
+                <X size={21} />
+              </button>
+            </header>
+
+            {receipt ? (
+              <div className={styles.message} role="status">
+                <span className={styles.emblem}><Check size={32} /></span>
+                <strong>Cảm ơn bạn đã chọn GUO</strong>
+                <p>Mã yêu cầu <b>{receipt.reference}</b></p>
+                <p>{receipt.kind === "order"
+                  ? "GUO sẽ liên hệ để xác nhận đơn hàng, phí giao hàng và cách thanh toán."
+                  : "GUO sẽ liên hệ theo số điện thoại bạn đã cung cấp để tư vấn sản phẩm."}</p>
+                <button type="button" className={styles.primary} onClick={close}>Tiếp tục mua sắm</button>
+              </div>
+            ) : displayEmpty ? (
+              <div className={styles.message}>
+                <span className={styles.emblem}><ShoppingBag size={30} /></span>
+                <strong>Giỏ hàng đang trống</strong>
+                {notice && <p role="alert">{notice}</p>}
+                <a href="#san-pham" className={styles.primary} onClick={close}>Khám phá sản phẩm <ArrowRight size={18} /></a>
+              </div>
+            ) : (
+              <>
+                <div className={styles.scroll} key={screen}>
+                  {screen === "cart" && (
+                    <ul className={styles.list}>
+                      {lines.map(line => (
+                        <BasketItem line={line} key={line.variant.id} change={changeQuantity} />
+                      ))}
+                    </ul>
+                  )}
+                  {formVisible && (
+                    <>
+                      {order && (
+                        <details className={styles.overview}>
+                          <summary>Xem {count} sản phẩm trong đơn</summary>
+                          {lines.map(({ product, variant, quantity }) => (
+                            <div className={styles.row} key={variant.id}>
+                              <span>{product.name} {product.variants.length > 1 && (" · " + variant.name)} × {quantity}</span>
+                              <b>{vnd.format(variant.price * quantity)}</b>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                      <form
+                        id="guo-request"
+                        noValidate
+                        onSubmit={submit}
+                        onInput={event => {
+                          (event.target as HTMLInputElement).setCustomValidity("");
+                          if (notice) setNotice("");
+                        }}
+                      >
+                        <fieldset className={styles.form} disabled={posting}>
+                          {!order && <p>Để lại thông tin để GUO liên hệ và cùng bạn chọn sản phẩm phù hợp.</p>}
+                          <label>Họ và tên
+                            <input name="name" autoComplete="name" required maxLength={100} />
+                          </label>
+                          <label>Số điện thoại
+                            <input name="phone" type="tel" autoComplete="tel" required maxLength={25} />
+                          </label>
+                          {order && (
+                            <label>Địa chỉ giao hàng
+                              <textarea name="address" rows={2} autoComplete="street-address" required maxLength={400}
+                                placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
+                            </label>
+                          )}
+                          <label>Email <span>(tuỳ chọn)</span>
+                            <input type="email" name="email" autoComplete="email" maxLength={254} />
+                          </label>
+                          <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>
+                            <textarea name="message" rows={order ? 2 : 3} maxLength={2000} defaultValue={order ? "" : note} />
+                          </label>
+                        </fieldset>
+                      </form>
+                    </>
+                  )}
+                </div>
+                <footer className={styles.footer}>
+                  {screen !== "consultation" && (
+                    <div className={styles.total}><span>Tạm tính</span><b>{vnd.format(subtotal)}</b></div>
+                  )}
+                  {formVisible ? (
+                    <p className={styles.privacy}>
+                      <LockKeyhole size={16} />
+                      <span>GUO lưu thông tin trên Odoo để {order
+                        ? "liên hệ xác nhận đơn và phí giao hàng. Bạn chưa cần thanh toán."
+                        : "liên hệ tư vấn theo yêu cầu của bạn."}</span>
+                    </p>
+                  ) : (
+                    <p>GUO sẽ liên hệ xác nhận đơn hàng và phí giao hàng. Bạn chưa cần thanh toán.</p>
+                  )}
+                  {notice && <p className={styles.alert} role="alert">{notice}</p>}
+                  {formVisible ? (
+                    <button className={styles.primary} type="submit" form="guo-request" disabled={posting}>
+                      {posting ? <><LoaderCircle size={18} className={styles.spin} /> Đang gửi…</>
+                        : order ? "Gửi yêu cầu đặt hàng" : "Gửi yêu cầu tư vấn"}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" className={styles.primary} onClick={() => {
+                        setNotice("");
+                        setScreen("order");
+                        trackCheckout(lines);
+                      }}>Tiếp tục đặt hàng <ArrowRight size={18} /></button>
+                      <button type="button" className={styles.secondary} onClick={close}>Tiếp tục mua sắm</button>
+                    </>
+                  )}
+                </footer>
+              </>
+            )}
+          </div>
+        </dialog>
+      )}
+    </CartContext.Provider>
+  );
+}
+
+function BasketItem({ line, change }: {
+  line: CartLine;
+  change: (product: Product, variant: Variant, delta: number) => void;
+}) {
+  const { product, variant, quantity } = line;
+  const label = product.variants.length > 1 ? product.name + " " + variant.name : product.name;
+  return (
+    <li className={styles.item}>
+      <Image
+        src={variant.image || product.images[0]}
+        alt=""
+        width={96}
+        height={110}
+        unoptimized
+        className={styles.image}
+      />
+      <div className={styles.itemDetails}>
+        <div className={styles.name}>
+          <h3>{product.name}</h3>
+          <button type="button" onClick={() => change(product, variant, -quantity)}
+            aria-label={"Xoá " + label} className={styles.remove}>
+            <Trash2 size={17} />
+          </button>
+        </div>
+        {product.variants.length > 1 && <p>{variant.name}</p>}
+        <div className={styles.controls}>
+          <div className={styles.stepper}>
+            <button type="button" onClick={() => change(product, variant, -1)}
+              aria-label={"Giảm số lượng " + label} disabled={quantity <= 1}><Minus size={14} /></button>
+            <span aria-live="polite">{quantity}</span>
+            <button type="button" onClick={() => change(product, variant, 1)}
+              aria-label={"Tăng số lượng " + label} disabled={quantity >= maxQuantity}><Plus size={14} /></button>
+          </div>
+          <strong>{vnd.format(variant.price * quantity)}</strong>
+        </div>
+      </div>
+    </li>
+  );
+}

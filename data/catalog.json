@@ -1,0 +1,2193 @@
+[
+  {
+    "id": "44499",
+    "sku": "GUO-44499",
+    "name": "Kem dưỡng GUO Ultra Clarifying Radiance Cream 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem dưỡng 30 g dành cho da có vùng sạm màu. Phức hợp UC-Radiance kết hợp arbutin, dẫn xuất vitamin C, glutathione và acetyl tyrosine để hỗ trợ làm đều màu da.",
+    "images": [
+      "/products/guo-44497.webp"
+    ],
+    "variants": [
+      {
+        "id": "44499-P44499",
+        "name": "Một quy cách",
+        "price": 430000,
+        "originalPrice": 580000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44497.webp"
+      }
+    ]
+  },
+  {
+    "id": "43600",
+    "sku": "GUO-43600",
+    "name": "Tinh chất GUO Radiance 4X Ampoule 30 ml",
+    "category": "Chăm sóc da mặt",
+    "description": "Tinh chất dưỡng sáng 30 ml với dẫn xuất vitamin C, alpha arbutin và Melazero. Công thức có thêm hyaluronic acid để cấp ẩm cho da có đốm nâu hoặc màu da không đều.",
+    "images": [
+      "/products/guo-43621.webp"
+    ],
+    "variants": [
+      {
+        "id": "43600-P43600",
+        "name": "Một quy cách",
+        "price": 395000,
+        "originalPrice": 480000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43621.webp"
+      }
+    ]
+  },
+  {
+    "id": "43115",
+    "sku": "GUO-43115",
+    "name": "Kem dưỡng phục hồi B5 và peptide đồng GUO Calming Gel Cream 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem dưỡng dạng gel 30 g cho da khô hoặc nhạy cảm. Panthenol và peptide đồng giúp giữ ẩm, làm dịu da và hỗ trợ hàng rào bảo vệ da.",
+    "images": [
+      "/products/guo-44206.webp"
+    ],
+    "variants": [
+      {
+        "id": "43115-P43115",
+        "name": "Một quy cách",
+        "price": 320000,
+        "originalPrice": 365000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44206.webp"
+      }
+    ]
+  },
+  {
+    "id": "44335",
+    "sku": "GUO-44335",
+    "name": "Kem chống nắng GUO Active Defense Sunscreen SPF50+ PA++++ 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem chống nắng 30 g có chỉ số SPF50+ PA++++. Công thức gồm năm màng lọc UV, cho bề mặt da ráo và nâng tông nhẹ.",
+    "images": [
+      "/products/guo-44338.webp"
+    ],
+    "variants": [
+      {
+        "id": "44335-P44335",
+        "name": "Một quy cách",
+        "price": 285000,
+        "originalPrice": 440000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44338.webp"
+      }
+    ]
+  },
+  {
+    "id": "35700",
+    "sku": "GUO-35700",
+    "name": "Kem chống nắng GUO Multi Protection Sun Cream 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem chống nắng 30 g với chỉ số SPF50+ PA++++. Công thức Multi Protection kết hợp nhiều màng lọc để bảo vệ da trước UVA và UVB, đồng thời tạo lớp nền ráo nhẹ.",
+    "images": [
+      "/products/guo-41091.webp"
+    ],
+    "variants": [
+      {
+        "id": "35700-P35700",
+        "name": "Một quy cách",
+        "price": 380000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-41091.webp"
+      }
+    ]
+  },
+  {
+    "id": "38315",
+    "sku": "GUO-38315",
+    "name": "Nước tẩy trang B5 GUO Calming Micellar Cleansing Water",
+    "category": "Chăm sóc da mặt",
+    "description": "Nước tẩy trang micellar loại bỏ dầu thừa, kem chống nắng và lớp trang điểm. Công thức bổ sung vitamin B5 cùng allantoin để giữ ẩm và làm dịu da sau khi lau.",
+    "images": [
+      "/products/guo-43617.webp"
+    ],
+    "variants": [
+      {
+        "id": "38315-V38316",
+        "name": "50 ml",
+        "price": 120000,
+        "originalPrice": 136000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43617.webp"
+      },
+      {
+        "id": "38315-V38317",
+        "name": "200 ml",
+        "price": 130000,
+        "originalPrice": 289000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43617.webp"
+      },
+      {
+        "id": "38315-V44150",
+        "name": "500 ml",
+        "price": 230000,
+        "originalPrice": 585000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43617.webp"
+      }
+    ]
+  },
+  {
+    "id": "8973",
+    "sku": "GUO-8973",
+    "name": "Sữa rửa mặt than tre tràm trà GUO Tea Tree Charcoal Cleansing Cream",
+    "category": "Chăm sóc da mặt",
+    "description": "Sữa rửa mặt than tre và tràm trà dạng kem, ít tạo bọt. Sản phẩm làm sạch bề mặt da và lấy đi bã nhờn, với hai quy cách 50 g và 100 g.",
+    "images": [
+      "/products/guo-44205.webp"
+    ],
+    "variants": [
+      {
+        "id": "8973-V42414",
+        "name": "50 g",
+        "price": 115000,
+        "originalPrice": 140000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44205.webp"
+      },
+      {
+        "id": "8973-V42415",
+        "name": "100 g",
+        "price": 199000,
+        "originalPrice": 250000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44205.webp"
+      }
+    ]
+  },
+  {
+    "id": "38980",
+    "sku": "GUO-38980",
+    "name": "Mặt nạ đất sét tràm trà GUO Tea Tree Mask 50 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Mặt nạ đất sét 50 g kết hợp tràm trà, dùng để hút bã nhờn và làm sạch cặn bẩn trên bề mặt da. Dòng này hướng đến làn da dễ đổ dầu.",
+    "images": [
+      "/products/guo-44207.webp"
+    ],
+    "variants": [
+      {
+        "id": "38980-P38980",
+        "name": "Một quy cách",
+        "price": 145000,
+        "originalPrice": 160000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44207.webp"
+      }
+    ]
+  },
+  {
+    "id": "20673",
+    "sku": "GUO-20673",
+    "name": "Kem trà nghệ GUO Pro Acne Cream 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem dưỡng 30 g cho làn da dễ nổi mụn. Công thức Pro Acne Cream kết hợp tràm trà và nghệ để chăm sóc vùng da có mụn và vết thâm.",
+    "images": [
+      "/products/guo-44192.webp"
+    ],
+    "variants": [
+      {
+        "id": "20673-P20673",
+        "name": "Một quy cách",
+        "price": 370000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44192.webp"
+      }
+    ]
+  },
+  {
+    "id": "17404",
+    "sku": "GUO-17404",
+    "name": "Serum chấm mụn GUO Acne Spot Treatment Serum",
+    "category": "Chăm sóc da mặt",
+    "description": "Serum dùng riêng trên từng nốt mụn. AHA và BHA hỗ trợ loại bỏ lớp tế bào chết, kết hợp tràm trà trong công thức dành cho da dễ bít tắc.",
+    "images": [
+      "/products/guo-43841.webp"
+    ],
+    "variants": [
+      {
+        "id": "17404-V41848",
+        "name": "10 ml",
+        "price": 180000,
+        "originalPrice": 190000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43841.webp"
+      },
+      {
+        "id": "17404-V41847",
+        "name": "30 ml",
+        "price": 390000,
+        "originalPrice": 470000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43841.webp"
+      }
+    ]
+  },
+  {
+    "id": "18664",
+    "sku": "GUO-18664",
+    "name": "Serum dưỡng sáng GUO White Beauty Serum",
+    "category": "Chăm sóc da mặt",
+    "description": "Serum dưỡng sáng có vitamin C và niacinamide. Dòng White Beauty tập trung vào cấp ẩm và chăm sóc vùng da thâm, sạm hoặc không đều màu.",
+    "images": [
+      "/products/guo-41110.webp"
+    ],
+    "variants": [
+      {
+        "id": "18664-V41850",
+        "name": "10 ml",
+        "price": 180000,
+        "originalPrice": 180000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-41110.webp"
+      },
+      {
+        "id": "18664-V41849",
+        "name": "30 ml",
+        "price": 440000,
+        "originalPrice": 440000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-41110.webp"
+      }
+    ]
+  },
+  {
+    "id": "26613",
+    "sku": "GUO-26613",
+    "name": "Tẩy tế bào chết GUO Gentle Exfoliator 5% AHA + 1% BHA 120 ml",
+    "category": "Chăm sóc da mặt",
+    "description": "Dung dịch tẩy tế bào chết 120 ml phối hợp 5% AHA với 1% BHA. Hai nhóm axit hỗ trợ làm mịn lớp sừng và làm sạch dầu thừa ở lỗ chân lông.",
+    "images": [
+      "/products/guo-43712.webp"
+    ],
+    "variants": [
+      {
+        "id": "26613-P26613",
+        "name": "Một quy cách",
+        "price": 215000,
+        "originalPrice": 280000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43712.webp"
+      }
+    ]
+  },
+  {
+    "id": "7016",
+    "sku": "GUO-7016",
+    "name": "Toner tràm cúc GUO Refresh Oil Control Toner 100 ml",
+    "category": "Chăm sóc da mặt",
+    "description": "Toner 100 ml dùng sau khi rửa mặt. Công thức phối hợp tràm trà với chiết xuất hoa cúc và thành phần hút ẩm để làm dịu, cân bằng độ ẩm trên da.",
+    "images": [
+      "/products/guo-39611.webp"
+    ],
+    "variants": [
+      {
+        "id": "7016-P7016",
+        "name": "Một quy cách",
+        "price": 270000,
+        "originalPrice": 295000,
+        "status": "Còn hàng",
+        "image": "/products/guo-39611.webp"
+      }
+    ]
+  },
+  {
+    "id": "8982",
+    "sku": "GUO-8982",
+    "name": "Dầu tẩy trang tràm trà GUO Deep Cleansing Oil 100 ml",
+    "category": "Chăm sóc da mặt",
+    "description": "Dầu tẩy trang 100 ml với tràm trà và các loại dầu thực vật. Dầu giúp hòa tan lớp trang điểm, kem chống nắng và bã nhờn trước bước rửa mặt.",
+    "images": [
+      "/products/guo-40955.webp"
+    ],
+    "variants": [
+      {
+        "id": "8982-P8982",
+        "name": "Một quy cách",
+        "price": 290000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-40955.webp"
+      }
+    ]
+  },
+  {
+    "id": "18194",
+    "sku": "GUO-18194",
+    "name": "Tẩy trang mắt môi thảo mộc GUO Makeup Remover 100 ml",
+    "category": "Chăm sóc da mặt",
+    "description": "Tẩy trang thảo mộc 100 ml cho vùng mắt và môi. Công thức có hoa hồng và cúc La Mã, dùng để làm sạch son màu, lớp nền và mỹ phẩm lâu trôi.",
+    "images": [
+      "/products/guo-38536.webp"
+    ],
+    "variants": [
+      {
+        "id": "18194-P18194",
+        "name": "Một quy cách",
+        "price": 275000,
+        "originalPrice": 280000,
+        "status": "Hết hàng",
+        "image": "/products/guo-38536.webp"
+      }
+    ]
+  },
+  {
+    "id": "9470",
+    "sku": "GUO-9470",
+    "name": "Kem tơ tằm GUO Nourishing Skin Gel 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem dưỡng dạng gel 30 g có chiết xuất tơ tằm và tripeptide-29. Dòng Nourishing Skin Gel được giới thiệu cho da nhạy cảm, thiếu ẩm hoặc cần chăm sóc phục hồi.",
+    "images": [
+      "/products/guo-38482.webp"
+    ],
+    "variants": [
+      {
+        "id": "9470-P9470",
+        "name": "Một quy cách",
+        "price": 370000,
+        "originalPrice": 420000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-38482.webp"
+      }
+    ]
+  },
+  {
+    "id": "7005",
+    "sku": "GUO-7005",
+    "name": "Mặt nạ đất sét GUO Detox Clay Mask 100 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Mặt nạ đất sét 100 g với kaolin. Sản phẩm có khả năng hút dầu thừa và cuốn đi lớp tế bào chết trên bề mặt, dành cho bước làm sạch sâu.",
+    "images": [
+      "/products/guo-38460.webp"
+    ],
+    "variants": [
+      {
+        "id": "7005-P7005",
+        "name": "Một quy cách",
+        "price": 320000,
+        "originalPrice": 320000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-38460.webp"
+      }
+    ]
+  },
+  {
+    "id": "18658",
+    "sku": "GUO-18658",
+    "name": "Mặt nạ collagen GUO Calming Acne Hydrogel Melting Mask",
+    "category": "Chăm sóc da mặt",
+    "description": "Mặt nạ hydrogel chứa collagen, thiết kế dạng miếng ôm theo khuôn mặt. Sản phẩm dùng để bổ sung độ ẩm và làm mềm bề mặt da.",
+    "images": [
+      "/products/guo-38532.webp"
+    ],
+    "variants": [
+      {
+        "id": "18658-V21433",
+        "name": "1 miếng",
+        "price": 45000,
+        "originalPrice": 45000,
+        "status": "Hết hàng",
+        "image": "/products/guo-38532.webp"
+      },
+      {
+        "id": "18658-V21435",
+        "name": "5 miếng",
+        "price": 220000,
+        "originalPrice": 225000,
+        "status": "Hết hàng",
+        "image": "/products/guo-38532.webp"
+      },
+      {
+        "id": "18658-V21434",
+        "name": "10 miếng",
+        "price": 420000,
+        "originalPrice": 450000,
+        "status": "Hết hàng",
+        "image": "/products/guo-38532.webp"
+      }
+    ]
+  },
+  {
+    "id": "19555",
+    "sku": "GUO-19555",
+    "name": "Kem vi tảo đỏ GUO Intense Whitening Night Cream 30 g",
+    "category": "Chăm sóc da mặt",
+    "description": "Kem dưỡng đêm 30 g với chiết xuất vi tảo đỏ. GUO giới thiệu dòng kem này cho da khô, xỉn màu hoặc có vùng thâm sạm.",
+    "images": [
+      "/products/guo-41950.webp"
+    ],
+    "variants": [
+      {
+        "id": "19555-P19555",
+        "name": "Một quy cách",
+        "price": 430000,
+        "originalPrice": 430000,
+        "status": "Còn hàng",
+        "image": "/products/guo-41950.webp"
+      }
+    ]
+  },
+  {
+    "id": "38147",
+    "sku": "GUO-38147",
+    "name": "Kem dưỡng thể rau má GUO Centella Healthy White Body Cream",
+    "category": "Chăm sóc cơ thể",
+    "description": "Kem dưỡng thể rau má kết hợp niacinamide và chiết xuất cúc La Mã. Chất kem thấm nhanh, giúp duy trì độ ẩm và làm đều màu da cơ thể.",
+    "images": [
+      "/products/guo-43614.webp"
+    ],
+    "variants": [
+      {
+        "id": "38147-V38148",
+        "name": "50 g",
+        "price": 120000,
+        "originalPrice": 120000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-43614.webp"
+      },
+      {
+        "id": "38147-V38149",
+        "name": "250 g",
+        "price": 195000,
+        "originalPrice": 280000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43614.webp"
+      },
+      {
+        "id": "38147-V41986",
+        "name": "500 g",
+        "price": 385000,
+        "originalPrice": 540000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43614.webp"
+      }
+    ]
+  },
+  {
+    "id": "42737",
+    "sku": "GUO-42737",
+    "name": "Kem dưỡng thể arbutin GUO Daily Whitening Body Cream",
+    "category": "Chăm sóc cơ thể",
+    "description": "Kem dưỡng thể kết hợp alpha arbutin, niacinamide và kojic acid. Công thức hỗ trợ dưỡng sáng, tập trung vào vùng da có đốm nâu hoặc vết thâm.",
+    "images": [
+      "/products/guo-43613.webp"
+    ],
+    "variants": [
+      {
+        "id": "42737-V42746",
+        "name": "50 g",
+        "price": 185000,
+        "originalPrice": 195000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-43613.webp"
+      },
+      {
+        "id": "42737-V42747",
+        "name": "200 g",
+        "price": 305000,
+        "originalPrice": 435000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43613.webp"
+      }
+    ]
+  },
+  {
+    "id": "43736",
+    "sku": "GUO-42736",
+    "name": "Kem dưỡng thể retinol GUO Radiant Skin Body Cream 200 g",
+    "category": "Chăm sóc cơ thể",
+    "description": "Kem dưỡng thể 200 g với retinol dạng bọc và axit salicylic (BHA). Dòng Radiant Skin dành cho da cơ thể có vùng sần sùi hoặc không đều màu.",
+    "images": [
+      "/products/guo-43727.webp"
+    ],
+    "variants": [
+      {
+        "id": "43736-P43736",
+        "name": "Một quy cách",
+        "price": 300000,
+        "originalPrice": 455000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43727.webp"
+      }
+    ]
+  },
+  {
+    "id": "42129",
+    "sku": "GUO-42129",
+    "name": "Dầu dưỡng thể GUO Body Oil Light Formula",
+    "category": "Chăm sóc cơ thể",
+    "description": "Dầu dưỡng thể kết cấu nhẹ với rau má, vitamin E và các loại dầu thực vật như hạnh nhân, argan và jojoba. Dòng Body Oil giúp làm mềm da khô và chăm sóc các vùng da có vết rạn.",
+    "images": [
+      "/products/guo-43615.webp"
+    ],
+    "variants": [
+      {
+        "id": "42129-V42386",
+        "name": "50 ml",
+        "price": 185000,
+        "originalPrice": 185000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43615.webp"
+      },
+      {
+        "id": "42129-V42387",
+        "name": "150 ml",
+        "price": 285000,
+        "originalPrice": 380000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43615.webp"
+      }
+    ]
+  },
+  {
+    "id": "43558",
+    "sku": "GUO-43558",
+    "name": "Tẩy tế bào chết cà phê và yến mạch GUO Smooth Coffee Body Scrub 250 g",
+    "category": "Chăm sóc cơ thể",
+    "description": "Sản phẩm tẩy da chết toàn thân 250 g sử dụng hạt cà phê Robusta cùng yến mạch nghiền mịn để loại bỏ lớp sừng và làm mềm da khi tắm.",
+    "images": [
+      "/products/guo-43611.webp"
+    ],
+    "variants": [
+      {
+        "id": "43558-P43558",
+        "name": "Một quy cách",
+        "price": 130000,
+        "originalPrice": 180000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43611.webp"
+      }
+    ]
+  },
+  {
+    "id": "43408",
+    "sku": "GUO-43408",
+    "name": "Sáp khử mùi Deonatulle Soft Stone 20 g",
+    "category": "Chăm sóc cơ thể",
+    "description": "Sáp khử mùi Deonatulle Soft Stone của Nhật Bản, dạng thỏi 20 g. Công thức dùng muối khoáng alum để kiểm soát mùi ở vùng da dưới cánh tay.",
+    "images": [
+      "/products/guo-44610.webp"
+    ],
+    "variants": [
+      {
+        "id": "43408-V43409",
+        "name": "Màu trắng (không mùi)",
+        "price": 190000,
+        "originalPrice": 298000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44610.webp"
+      },
+      {
+        "id": "43408-V43410",
+        "name": "Màu xanh",
+        "price": 230000,
+        "originalPrice": 318000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44610.webp"
+      }
+    ]
+  },
+  {
+    "id": "42918",
+    "sku": "NHAPKHAU-42918",
+    "name": "Dầu chăm sóc da Bio-Oil",
+    "category": "Chăm sóc cơ thể",
+    "description": "Dầu dưỡng Bio-Oil dành cho da khô, không đều màu hoặc có vết rạn và sẹo. Trang bán có nhiều lựa chọn theo loại dầu và dung tích chai.",
+    "images": [
+      "/products/guo-42936.webp"
+    ],
+    "variants": [
+      {
+        "id": "42918-V42938",
+        "name": "Bio Oil Hồng 60 ml",
+        "price": 180000,
+        "originalPrice": 180000,
+        "status": "Còn hàng",
+        "image": "/products/guo-42936.webp"
+      },
+      {
+        "id": "42918-V42939",
+        "name": "Bio Oil Hồng 125 ml",
+        "price": 320000,
+        "originalPrice": 320000,
+        "status": "Còn hàng",
+        "image": "/products/guo-42936.webp"
+      },
+      {
+        "id": "42918-V42941",
+        "name": "Bio Oil Vàng 60 ml",
+        "price": 245000,
+        "originalPrice": 245000,
+        "status": "Còn hàng",
+        "image": "/products/guo-42936.webp"
+      },
+      {
+        "id": "42918-V42937",
+        "name": "Bio Oil Vàng 125 ml",
+        "price": 375000,
+        "originalPrice": 375000,
+        "status": "Còn hàng",
+        "image": "/products/guo-42936.webp"
+      }
+    ]
+  },
+  {
+    "id": "44363",
+    "sku": "GUO-44363",
+    "name": "Son kem nhung GUO Girly Time Liquid Matte 5 g",
+    "category": "Son và dưỡng môi",
+    "description": "Son kem Girly Time 5 g có chất kem nhung bùn và bề mặt mịn lì. Bảng màu gồm cam Florida, cam tây, đỏ Carmona và hồng khô.",
+    "images": [
+      "/products/guo-44386.webp"
+    ],
+    "variants": [
+      {
+        "id": "44363-V44392",
+        "name": "#SN01 · Cam Florida",
+        "price": 160000,
+        "originalPrice": 240000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44386.webp"
+      },
+      {
+        "id": "44363-V44393",
+        "name": "#SN02 · Cam tây",
+        "price": 160000,
+        "originalPrice": 240000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44386.webp"
+      },
+      {
+        "id": "44363-V44394",
+        "name": "#SN03 · Đỏ Carmona",
+        "price": 160000,
+        "originalPrice": 240000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44386.webp"
+      },
+      {
+        "id": "44363-V44395",
+        "name": "#SN04 · Hồng khô",
+        "price": 160000,
+        "originalPrice": 240000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44386.webp"
+      }
+    ]
+  },
+  {
+    "id": "30413",
+    "sku": "GUO-30413",
+    "name": "Son kem bơ lì GUO Liquid Matte 5 g",
+    "category": "Son và dưỡng môi",
+    "description": "Son kem GUO Liquid Matte 5 g có kết cấu mềm như bơ, tán thành lớp màu mịn lì trên môi. Các màu cụ thể tùy theo trang bán.",
+    "images": [
+      "/products/guo-30527.webp"
+    ],
+    "variants": [
+      {
+        "id": "30413-V30487",
+        "name": "#HK01 · Retro Nón Lá",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30486",
+        "name": "#HK02 · Dusty Pink Áo Dài",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30485",
+        "name": "#HK03 · Dotori Tơ Lụa",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30484",
+        "name": "#HK04 · Hold Live Liên Hoa",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30483",
+        "name": "#HK05 · Sivanna Trúc Lịch",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30482",
+        "name": "#HK06 · Wanna Try Cam Đào",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30480",
+        "name": "#HK08 · Vedette Đỏ Cherry",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      },
+      {
+        "id": "30413-V30481",
+        "name": "#HK66 · Chili Đỏ Gạch",
+        "price": 190000,
+        "originalPrice": 240000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30527.webp"
+      }
+    ]
+  },
+  {
+    "id": "9631",
+    "sku": "GUO-9631",
+    "name": "Son thỏi lì Anh Thảo GUO Lip Color Matte 5 g",
+    "category": "Son và dưỡng môi",
+    "description": "Son thỏi lì Anh Thảo 5 g với dầu và bơ thực vật giúp son lướt dễ trên môi. Bảng màu trải từ cam đất, đỏ cam đến hồng và đỏ trầm.",
+    "images": [
+      "/products/guo-35203.webp"
+    ],
+    "variants": [
+      {
+        "id": "9631-P25062",
+        "name": "#005 · Mocha Dream · Đỏ cam cháy",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Hết hàng",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V25071",
+        "name": "#202 · Aurora · Đỏ cam",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V25070",
+        "name": "#204 · Red Tango · Đỏ vang",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-P25676",
+        "name": "#208 · Candy Yumi · Hồng cam đào",
+        "price": 290000,
+        "originalPrice": 290000,
+        "status": "Hết hàng",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-P25057",
+        "name": "#209 · Passio · Đỏ hồng",
+        "price": 290000,
+        "originalPrice": 290000,
+        "status": "Hết hàng",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V28530",
+        "name": "#212 · Little Newbie · Hồng đất",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Còn hàng",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V25069",
+        "name": "#229 · Valencio · Cam đất",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V25065",
+        "name": "#316 · Dolly Pink · Đỏ ruby",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35203.webp"
+      },
+      {
+        "id": "9631-V25067",
+        "name": "#505 · La Vie en Rose · Hồng ngọc",
+        "price": 245000,
+        "originalPrice": 290000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35203.webp"
+      }
+    ]
+  },
+  {
+    "id": "24094",
+    "sku": "GUO-24094",
+    "name": "Son dưỡng Hồng Dâu GUO Rose Touch Lip Balm 5 g",
+    "category": "Son và dưỡng môi",
+    "description": "Son dưỡng Hồng Dâu Rose Touch 5 g kết hợp dầu hạt nho, argan và bơ thực vật để giữ ẩm cho môi. Có bản không màu và các bản có màu nhẹ.",
+    "images": [
+      "/products/guo-30778.webp"
+    ],
+    "variants": [
+      {
+        "id": "24094-V25112",
+        "name": "#038 · Không màu",
+        "price": 95000,
+        "originalPrice": 140000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30778.webp"
+      },
+      {
+        "id": "24094-V25111",
+        "name": "#068 · Glam Berry · Đỏ berry",
+        "price": 180000,
+        "originalPrice": 220000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30778.webp"
+      },
+      {
+        "id": "24094-V25110",
+        "name": "#078 · Day Set · Đỏ cam",
+        "price": 180000,
+        "originalPrice": 220000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30778.webp"
+      },
+      {
+        "id": "24094-V25109",
+        "name": "#088 · Fall In Love · Hồng baby",
+        "price": 180000,
+        "originalPrice": 220000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-30778.webp"
+      }
+    ]
+  },
+  {
+    "id": "20866",
+    "sku": "GUO-20866",
+    "name": "Ủ môi hoa hồng GUO Special Lip Care 10 g",
+    "category": "Son và dưỡng môi",
+    "description": "Sản phẩm ủ môi hoa hồng 10 g có dầu jojoba và bơ hạt mỡ. Lớp dưỡng giúp làm mềm bề mặt môi khô và hạn chế mất ẩm.",
+    "images": [
+      "/products/guo-35306.webp"
+    ],
+    "variants": [
+      {
+        "id": "20866-P20866",
+        "name": "Một quy cách",
+        "price": 100000,
+        "originalPrice": 140000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-35306.webp"
+      }
+    ]
+  },
+  {
+    "id": "15254",
+    "sku": "GUO-15254",
+    "name": "Son môi cho mẹ bầu GUO theo chất son",
+    "category": "Son và dưỡng môi",
+    "description": "Dòng son GUO giới thiệu cho mẹ bầu. Trang bán cho phép chọn giữa chất son sáp lì dạng thỏi và chất son kem lì.",
+    "images": [
+      "/products/guo-13992.webp"
+    ],
+    "variants": [
+      {
+        "id": "15254-V15269",
+        "name": "Son kem lỳ",
+        "price": 265000,
+        "originalPrice": 265000,
+        "status": "Hết hàng",
+        "image": "/products/guo-13992.webp"
+      },
+      {
+        "id": "15254-V15268",
+        "name": "Son sáp lỳ",
+        "price": 295000,
+        "originalPrice": 295000,
+        "status": "Hết hàng",
+        "image": "/products/guo-13992.webp"
+      }
+    ]
+  },
+  {
+    "id": "43758",
+    "sku": "GUO-43384-1",
+    "name": "Găng tay tắm tạo bọt và tẩy tế bào chết",
+    "category": "Phụ kiện",
+    "description": "Găng tay tắm bằng polyester, có thể giặt và dùng lại. Bề mặt vải giúp tạo bọt, massage và làm sạch da cơ thể. Có lựa chọn một hoặc hai chiếc.",
+    "images": [
+      "/products/guo-43798.webp"
+    ],
+    "variants": [
+      {
+        "id": "43758-V44085",
+        "name": "Màu hồng (1 cái)",
+        "price": 45000,
+        "originalPrice": 45000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      },
+      {
+        "id": "43758-V44086",
+        "name": "Màu hồng (2 cái)",
+        "price": 80000,
+        "originalPrice": 90000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      },
+      {
+        "id": "43758-V44087",
+        "name": "Màu xanh dương (1 cái)",
+        "price": 45000,
+        "originalPrice": 45000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      },
+      {
+        "id": "43758-V44088",
+        "name": "Màu xanh dương (2 cái)",
+        "price": 80000,
+        "originalPrice": 90000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      },
+      {
+        "id": "43758-V44083",
+        "name": "Màu xanh lá (1 cái)",
+        "price": 45000,
+        "originalPrice": 45000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      },
+      {
+        "id": "43758-V44084",
+        "name": "Màu xanh lá (2 cái)",
+        "price": 80000,
+        "originalPrice": 90000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43798.webp"
+      }
+    ]
+  },
+  {
+    "id": "43384",
+    "sku": "GUO-43384",
+    "name": "Bảng đo tông da GUO Skin Tone Palette",
+    "category": "Phụ kiện",
+    "description": "Thẻ đối chiếu màu da với chín sắc độ từ sáng đến tối. Có thể dùng cùng một thẻ để so sánh màu da qua các lần theo dõi.",
+    "images": [
+      "/products/guo-44611.webp"
+    ],
+    "variants": [
+      {
+        "id": "43384-P43384",
+        "name": "Một quy cách",
+        "price": 49000,
+        "originalPrice": 99000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44611.webp"
+      }
+    ]
+  },
+  {
+    "id": "26524",
+    "sku": "GUO-26524",
+    "name": "Băng đô rửa mặt tai mèo",
+    "category": "Phụ kiện",
+    "description": "Băng đô hình tai mèo bằng vải thun cotton phủ lông mềm, giúp giữ tóc gọn khi rửa mặt hoặc trang điểm. Sản phẩm được làm tại Việt Nam.",
+    "images": [
+      "/products/guo-26520.webp"
+    ],
+    "variants": [
+      {
+        "id": "26524-P26524",
+        "name": "Một quy cách",
+        "price": 40000,
+        "originalPrice": 40000,
+        "status": "Còn hàng",
+        "image": "/products/guo-26520.webp"
+      }
+    ]
+  },
+  {
+    "id": "40901",
+    "sku": "GUO-40901",
+    "name": "Hộp quà Tinh Khôi 1 – Dưỡng môi",
+    "category": "Quà tặng",
+    "description": "Hộp Tinh Khôi 1 dành cho môi gồm son dưỡng Hồng Dâu không màu, sản phẩm ủ môi hoa hồng và son lì Anh Thảo với nhiều màu để chọn.",
+    "images": [
+      "/products/guo-40929.webp"
+    ],
+    "variants": [
+      {
+        "id": "40901-V40902",
+        "name": "Son thỏi #202 · Aurora · Đỏ cam",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      },
+      {
+        "id": "40901-V40903",
+        "name": "Son thỏi #204 · Red Tango · Đỏ vang",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      },
+      {
+        "id": "40901-V40905",
+        "name": "Son thỏi #212 · Little Newbie · Hồng đất",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      },
+      {
+        "id": "40901-V40904",
+        "name": "Son thỏi #229 · Valencio · Cam đất",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      },
+      {
+        "id": "40901-V40907",
+        "name": "Son thỏi #316 · Dolly Pink · Đỏ ruby",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      },
+      {
+        "id": "40901-V40906",
+        "name": "Son thỏi #505 · La Vie en Rose · Hồng ngọc",
+        "price": 395000,
+        "originalPrice": 420000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40929.webp"
+      }
+    ]
+  },
+  {
+    "id": "40941",
+    "sku": "GUO-40941",
+    "name": "Hộp quà Tinh Khôi 2 – Dưỡng sáng",
+    "category": "Quà tặng",
+    "description": "Hộp Tinh Khôi 2 kết hợp ba bước dưỡng sáng, dưỡng ẩm và chống nắng với serum, kem vi tảo đỏ và kem chống nắng.",
+    "images": [
+      "/products/guo-40938.webp"
+    ],
+    "variants": [
+      {
+        "id": "40941-P40941",
+        "name": "Một quy cách",
+        "price": 995000,
+        "originalPrice": 1090000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40938.webp"
+      }
+    ]
+  },
+  {
+    "id": "40950",
+    "sku": "GUO-40950",
+    "name": "Hộp quà An Lành 1 – Làm sạch và dưỡng ẩm",
+    "category": "Quà tặng",
+    "description": "Hộp An Lành 1 gồm nước tẩy trang B5, sữa rửa mặt than tre và kem dưỡng tơ tằm cho các bước làm sạch và dưỡng ẩm.",
+    "images": [
+      "/products/guo-40939.webp"
+    ],
+    "variants": [
+      {
+        "id": "40950-P40950",
+        "name": "Một quy cách",
+        "price": 695000,
+        "originalPrice": 729000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40939.webp"
+      }
+    ]
+  },
+  {
+    "id": "40909",
+    "sku": "GUO-40909",
+    "name": "Hộp quà An Lành 2 – Chăm sóc da",
+    "category": "Quà tặng",
+    "description": "Hộp An Lành 2 gồm dầu tẩy trang tràm trà, sữa rửa mặt than tre, toner tràm cúc và kem trà nghệ cho quy trình chăm sóc da dễ nổi mụn.",
+    "images": [
+      "/products/guo-40940.webp"
+    ],
+    "variants": [
+      {
+        "id": "40909-P40909",
+        "name": "Một quy cách",
+        "price": 1004000,
+        "originalPrice": 1255000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40940.webp"
+      }
+    ]
+  },
+  {
+    "id": "40959",
+    "sku": "GUO-40959",
+    "name": "Phiếu quà tặng GUO",
+    "category": "Quà tặng",
+    "description": "Phiếu quà tặng dùng để mua mỹ phẩm GUO. Có hai thiết kế xanh và hồng với mệnh giá 300.000 hoặc 500.000 đồng.",
+    "images": [
+      "/products/guo-40936.webp"
+    ],
+    "variants": [
+      {
+        "id": "40959-V40961",
+        "name": "Màu Hồng 300K",
+        "price": 285000,
+        "originalPrice": 300000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40936.webp"
+      },
+      {
+        "id": "40959-V40963",
+        "name": "Màu Hồng 500K",
+        "price": 475000,
+        "originalPrice": 500000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40936.webp"
+      },
+      {
+        "id": "40959-V40960",
+        "name": "Màu Xanh 300K",
+        "price": 285000,
+        "originalPrice": 300000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40936.webp"
+      },
+      {
+        "id": "40959-V40962",
+        "name": "Màu Xanh 500K",
+        "price": 475000,
+        "originalPrice": 500000,
+        "status": "Còn hàng",
+        "image": "/products/guo-40936.webp"
+      }
+    ]
+  },
+  {
+    "id": "44043",
+    "sku": "GUO-44043",
+    "name": "Bộ kem dưỡng thể rau má và retinol",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng thể kết hợp một hũ kem rau má 250 g hoặc 500 g với kem retinol 200 g để chăm sóc vùng da khô và kém mịn màng.",
+    "images": [
+      "/products/guo-44045.webp"
+    ],
+    "variants": [
+      {
+        "id": "44043-V44055",
+        "name": "Body Rau Má 250 g + Body Retinol 200 g",
+        "price": 475000,
+        "originalPrice": 735000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44045.webp"
+      },
+      {
+        "id": "44043-V44054",
+        "name": "Body Rau Má 500 g + Body Retinol 200 g",
+        "price": 670000,
+        "originalPrice": 995000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44045.webp"
+      }
+    ]
+  },
+  {
+    "id": "43515",
+    "sku": "GUO-14039-1",
+    "name": "Bộ làm sạch da 3 bước GUO",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba làm sạch gồm dầu tẩy trang tràm trà, nước tẩy trang B5 và sữa rửa mặt than tre. Có thể chọn dạng dầu hoặc nước tùy lớp trang điểm.",
+    "images": [
+      "/products/guo-43516.webp"
+    ],
+    "variants": [
+      {
+        "id": "43515-P43515",
+        "name": "Một quy cách",
+        "price": 550000,
+        "originalPrice": 685000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43516.webp"
+      }
+    ]
+  },
+  {
+    "id": "43436",
+    "sku": "GUO-43436",
+    "name": "Bộ kem dưỡng thể rau má và dầu Body Oil",
+    "category": "Bộ sản phẩm",
+    "description": "Kem dưỡng thể rau má kết hợp dầu dưỡng Body Oil. Có các bộ dùng chai dầu 50 ml hoặc 150 ml. Trang bán bộ 50 ml không ghi rõ khối lượng kem.",
+    "images": [
+      "/products/guo-43406.webp"
+    ],
+    "variants": [
+      {
+        "id": "43436-V43446",
+        "name": "Body Rau Má 250 g + Body Oil 150 ml",
+        "price": 460000,
+        "originalPrice": 660000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43406.webp"
+      },
+      {
+        "id": "43436-V43447",
+        "name": "Body Rau Má 500 g + Body Oil 150 ml",
+        "price": 640000,
+        "originalPrice": 920000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43406.webp"
+      },
+      {
+        "id": "43436-P42284",
+        "name": "Kem rau má + Body Oil 50 ml",
+        "price": 310000,
+        "originalPrice": 465000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43406.webp"
+      }
+    ]
+  },
+  {
+    "id": "43336",
+    "sku": "GUO-43336",
+    "name": "Bộ đôi kem dưỡng thể GUO theo loại và khối lượng",
+    "category": "Bộ sản phẩm",
+    "description": "Chọn hai hũ rau má, hai hũ arbutin hoặc kết hợp hai loại. Mỗi lựa chọn ghi rõ số lượng và khối lượng từng hũ.",
+    "images": [
+      "/products/guo-44133.webp"
+    ],
+    "variants": [
+      {
+        "id": "43336-V43349",
+        "name": "2 × Arbutin 200 g",
+        "price": 575000,
+        "originalPrice": 870000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44133.webp"
+      },
+      {
+        "id": "43336-V43347",
+        "name": "2 × Rau má 250 g",
+        "price": 380000,
+        "originalPrice": 560000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44133.webp"
+      },
+      {
+        "id": "43336-V43348",
+        "name": "2 × Rau má 500 g",
+        "price": 750000,
+        "originalPrice": 1080000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44133.webp"
+      },
+      {
+        "id": "43336-V43345",
+        "name": "Rau má 250 g + Arbutin 200 g",
+        "price": 475000,
+        "originalPrice": 715000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44133.webp"
+      },
+      {
+        "id": "43336-V43346",
+        "name": "Rau má 500 g + Arbutin 200 g",
+        "price": 670000,
+        "originalPrice": 975000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44133.webp"
+      }
+    ]
+  },
+  {
+    "id": "41944",
+    "sku": "GUO-41944",
+    "name": "Bộ dưỡng sáng mini 3 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng sáng cỡ nhỏ gồm kem vi tảo đỏ 30 g, serum dưỡng sáng 10 ml và kem dưỡng thể rau má 50 g.",
+    "images": [
+      "/products/guo-41972.webp"
+    ],
+    "variants": [
+      {
+        "id": "41944-P41944",
+        "name": "Một quy cách",
+        "price": 630000,
+        "originalPrice": 730000,
+        "status": "Còn hàng",
+        "image": "/products/guo-41972.webp"
+      }
+    ]
+  },
+  {
+    "id": "41943",
+    "sku": "GUO-41943",
+    "name": "Bộ chăm sóc da mụn mini 3 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ chăm sóc da mụn cỡ nhỏ gồm kem trà nghệ 30 g, serum chấm mụn 10 ml và mặt nạ đất sét tràm trà 50 g.",
+    "images": [
+      "/products/guo-41973.webp"
+    ],
+    "variants": [
+      {
+        "id": "41943-P41943",
+        "name": "Một quy cách",
+        "price": 640000,
+        "originalPrice": 760000,
+        "status": "Còn hàng",
+        "image": "/products/guo-41973.webp"
+      }
+    ]
+  },
+  {
+    "id": "41935",
+    "sku": "GUO-41935",
+    "name": "Bộ dưỡng sáng 3 món với kem dưỡng thể 250 g",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng sáng cho da mặt và cơ thể gồm kem vi tảo đỏ 30 g, serum dưỡng sáng 30 ml và kem dưỡng thể 250 g.",
+    "images": [
+      "/products/guo-44204.webp"
+    ],
+    "variants": [
+      {
+        "id": "41935-P41935",
+        "name": "Một quy cách",
+        "price": 950000,
+        "originalPrice": 1250000,
+        "status": "Còn hàng",
+        "image": "/products/guo-44204.webp"
+      }
+    ]
+  },
+  {
+    "id": "30119",
+    "sku": "GUO-30119",
+    "name": "Bộ son thỏi Anh Thảo và son kem",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ trang điểm môi gồm một son thỏi lì Anh Thảo và một son kem. Có thể chọn các tông màu khác nhau cho từng loại son.",
+    "images": [
+      "/products/guo-30155.webp"
+    ],
+    "variants": [
+      {
+        "id": "30119-V30166",
+        "name": "Son thỏi #202 · Aurora · Đỏ cam",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      },
+      {
+        "id": "30119-V30171",
+        "name": "Son thỏi #204 · Red Tango · Đỏ vang",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      },
+      {
+        "id": "30119-V30169",
+        "name": "Son thỏi #212 · Little Newbie · Hồng đất",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      },
+      {
+        "id": "30119-V30170",
+        "name": "Son thỏi #229 · Valencio · Cam đất",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      },
+      {
+        "id": "30119-V30167",
+        "name": "Son thỏi #316 · Dolly Pink · Đỏ ruby",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      },
+      {
+        "id": "30119-V30168",
+        "name": "Son thỏi #505 · La Vie en Rose · Hồng ngọc",
+        "price": 445000,
+        "originalPrice": 530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30155.webp"
+      }
+    ]
+  },
+  {
+    "id": "28351",
+    "sku": "GUO-28351",
+    "name": "Bộ son kem và son dưỡng",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi son kem lì và son dưỡng. Có thể chọn son dưỡng không màu hoặc có màu rồi phối với màu son kem mong muốn.",
+    "images": [
+      "/products/guo-28399.webp"
+    ],
+    "variants": [
+      {
+        "id": "28351-V28376",
+        "name": "Son dưỡng #038 · Không màu",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28399.webp"
+      },
+      {
+        "id": "28351-V28375",
+        "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
+        "price": 390000,
+        "originalPrice": 460000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28399.webp"
+      },
+      {
+        "id": "28351-V28374",
+        "name": "Son dưỡng #078 · Day Set · Đỏ cam",
+        "price": 390000,
+        "originalPrice": 460000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28399.webp"
+      },
+      {
+        "id": "28351-V28373",
+        "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
+        "price": 390000,
+        "originalPrice": 460000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28399.webp"
+      }
+    ]
+  },
+  {
+    "id": "25382",
+    "sku": "GUO-25382",
+    "name": "Bộ son thỏi, son dưỡng và tẩy trang mắt môi",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba cho môi gồm son thỏi lì, son dưỡng và tẩy trang mắt môi. Có các lựa chọn màu cho từng loại son.",
+    "images": [
+      "/products/guo-25323.webp"
+    ],
+    "variants": [
+      {
+        "id": "25382-V28577",
+        "name": "Son dưỡng #038 · Không màu",
+        "price": 630000,
+        "originalPrice": 750000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25323.webp"
+      },
+      {
+        "id": "25382-V28576",
+        "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
+        "price": 720000,
+        "originalPrice": 830000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25323.webp"
+      },
+      {
+        "id": "25382-V28575",
+        "name": "Son dưỡng #078 · Day Set · Đỏ cam",
+        "price": 720000,
+        "originalPrice": 830000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25323.webp"
+      },
+      {
+        "id": "25382-V28574",
+        "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
+        "price": 720000,
+        "originalPrice": 830000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25323.webp"
+      }
+    ]
+  },
+  {
+    "id": "25383",
+    "sku": "GUO-25383",
+    "name": "Bộ son thỏi, son kem và son dưỡng",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba gồm một son thỏi, một son kem và một son dưỡng. Có thể phối các sắc son và chọn phiên bản dưỡng môi theo nhu cầu.",
+    "images": [
+      "/products/guo-28571.webp"
+    ],
+    "variants": [
+      {
+        "id": "25383-V28927",
+        "name": "Son dưỡng #038 · Không màu",
+        "price": 545000,
+        "originalPrice": 670000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28571.webp"
+      },
+      {
+        "id": "25383-V28926",
+        "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
+        "price": 635000,
+        "originalPrice": 750000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28571.webp"
+      },
+      {
+        "id": "25383-V28925",
+        "name": "Son dưỡng #078 · Day Set · Đỏ cam",
+        "price": 635000,
+        "originalPrice": 750000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28571.webp"
+      },
+      {
+        "id": "25383-V28924",
+        "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
+        "price": 635000,
+        "originalPrice": 750000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28571.webp"
+      }
+    ]
+  },
+  {
+    "id": "25381",
+    "sku": "GUO-25381",
+    "name": "Bộ son thỏi và son dưỡng",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi son thỏi lì và son dưỡng. Son dưỡng giúp làm mềm môi, còn son thỏi tạo lớp màu lì.",
+    "images": [
+      "/products/guo-28572.webp"
+    ],
+    "variants": [
+      {
+        "id": "25381-V29056",
+        "name": "Son dưỡng #038 · Không màu",
+        "price": 355000,
+        "originalPrice": 430000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28572.webp"
+      },
+      {
+        "id": "25381-V29055",
+        "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
+        "price": 445000,
+        "originalPrice": 510000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28572.webp"
+      },
+      {
+        "id": "25381-V29054",
+        "name": "Son dưỡng #078 · Day Set · Đỏ cam",
+        "price": 445000,
+        "originalPrice": 510000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28572.webp"
+      },
+      {
+        "id": "25381-V29053",
+        "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
+        "price": 445000,
+        "originalPrice": 510000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28572.webp"
+      }
+    ]
+  },
+  {
+    "id": "25380",
+    "sku": "GUO-25380",
+    "name": "Bộ son thỏi và ủ môi",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi trang điểm và chăm sóc môi gồm một son thỏi có màu và một sản phẩm ủ môi hoa hồng.",
+    "images": [
+      "/products/guo-28565.webp"
+    ],
+    "variants": [
+      {
+        "id": "25380-V25515",
+        "name": "Son thỏi #202 · Aurora · Đỏ cam",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      },
+      {
+        "id": "25380-V25519",
+        "name": "Son thỏi #204 · Red Tango · Đỏ vang",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      },
+      {
+        "id": "25380-V25523",
+        "name": "Son thỏi #212 · Little Newbie · Hồng đất",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      },
+      {
+        "id": "25380-V25521",
+        "name": "Son thỏi #229 · Valencio · Cam đất",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      },
+      {
+        "id": "25380-V25526",
+        "name": "Son thỏi #316 · Dolly Pink · Đỏ ruby",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      },
+      {
+        "id": "25380-V25525",
+        "name": "Son thỏi #505 · La Vie en Rose · Hồng ngọc",
+        "price": 380000,
+        "originalPrice": 430000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28565.webp"
+      }
+    ]
+  },
+  {
+    "id": "25379",
+    "sku": "GUO-25379",
+    "name": "Bộ son dưỡng và ủ môi",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi chăm sóc môi gồm son dưỡng dùng trong ngày và sản phẩm ủ môi để bổ sung độ ẩm.",
+    "images": [
+      "/products/guo-25320.webp"
+    ],
+    "variants": [
+      {
+        "id": "25379-V25484",
+        "name": "Son dưỡng #038 · Không màu",
+        "price": 210000,
+        "originalPrice": 280000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25320.webp"
+      },
+      {
+        "id": "25379-V25482",
+        "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
+        "price": 300000,
+        "originalPrice": 360000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25320.webp"
+      },
+      {
+        "id": "25379-V25480",
+        "name": "Son dưỡng #078 · Day Set · Đỏ cam",
+        "price": 300000,
+        "originalPrice": 360000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25320.webp"
+      },
+      {
+        "id": "25379-V25478",
+        "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
+        "price": 300000,
+        "originalPrice": 360000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-25320.webp"
+      }
+    ]
+  },
+  {
+    "id": "25384",
+    "sku": "GUO-25384",
+    "name": "Bộ hai son thỏi kèm quà tặng",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ hai thỏi son màu cho phép chọn riêng từng sắc son. Trang bán có các lựa chọn quà kèm gồm ủ môi hoặc son dưỡng không màu.",
+    "images": [
+      "/products/guo-28566.webp"
+    ],
+    "variants": [
+      {
+        "id": "25384-V25472",
+        "name": "Tặng son dưỡng không màu",
+        "price": 500000,
+        "originalPrice": 580000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28566.webp"
+      },
+      {
+        "id": "25384-V25473",
+        "name": "Tặng ủ môi",
+        "price": 500000,
+        "originalPrice": 580000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-28566.webp"
+      }
+    ]
+  },
+  {
+    "id": "25378",
+    "sku": "GUO-25378",
+    "name": "Bộ son kem và ủ môi",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi son kem tạo lớp màu mịn lì và sản phẩm ủ môi hoa hồng giúp làm mềm môi.",
+    "images": [
+      "/products/guo-33070.webp",
+      "/products/guo-30527.webp"
+    ],
+    "variants": [
+      {
+        "id": "25378-V30635",
+        "name": "Son kem #HK01 · Retro Nón Lá",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30634",
+        "name": "Son kem #HK02 · Dusty Pink Áo Dài",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30633",
+        "name": "Son kem #HK03 · Dotori Tơ Lụa",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30632",
+        "name": "Son kem #HK04 · Hold Live Liên Hoa",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30631",
+        "name": "Son kem #HK05 · Sivanna Trúc Lịch",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30630",
+        "name": "Son kem #HK06 · Wanna Try Cam Đào",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30628",
+        "name": "Son kem #HK08 · Vedette Đỏ Cherry",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      },
+      {
+        "id": "25378-V30629",
+        "name": "Son kem #HK66 · Chili Đỏ Gạch",
+        "price": 300000,
+        "originalPrice": 380000,
+        "status": "Cần kiểm tra",
+        "image": "/products/guo-33070.webp"
+      }
+    ]
+  },
+  {
+    "id": "28899",
+    "sku": "GUO-28899",
+    "name": "Bộ đôi chăm sóc da cho mẹ bầu theo nhu cầu",
+    "category": "Bộ sản phẩm",
+    "description": "Chọn bộ hai sản phẩm chăm sóc da mụn hoặc dưỡng sáng. Trang nguồn không liệt kê đủ tên từng món.",
+    "images": [
+      "/products/guo-39935.webp",
+      "/products/guo-39923.webp",
+      "/products/guo-39895.webp"
+    ],
+    "variants": [
+      {
+        "id": "28899-V39931",
+        "name": "Bộ Mỹ Phẩm Dưỡng Trắng Cơ Bản (2 sản phẩm)",
+        "price": 780000,
+        "originalPrice": 870000,
+        "status": "Hết hàng",
+        "image": "/products/guo-39935.webp"
+      },
+      {
+        "id": "28899-V39932",
+        "name": "Bộ Mỹ Phẩm Sạch Mụn Cơ Bản (2 sản phẩm)",
+        "price": 570000,
+        "originalPrice": 720000,
+        "status": "Hết hàng",
+        "image": "/products/guo-39935.webp"
+      }
+    ]
+  },
+  {
+    "id": "28839",
+    "sku": "GUO-28839",
+    "name": "Bộ chăm sóc da tối giản với AHA, BHA và kem chống nắng",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ hai món gồm dung dịch tẩy tế bào chết chứa AHA và BHA cùng kem chống nắng cho bước bảo vệ da ban ngày.",
+    "images": [
+      "/products/guo-28871.webp"
+    ],
+    "variants": [
+      {
+        "id": "28839-P28839",
+        "name": "Một quy cách",
+        "price": 529000,
+        "originalPrice": 660000,
+        "status": "Còn hàng",
+        "image": "/products/guo-28871.webp"
+      }
+    ]
+  },
+  {
+    "id": "28888",
+    "sku": "GUO-28888",
+    "name": "Bộ peel da và dưỡng phục hồi 3 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba gồm sản phẩm tẩy da chết AHA và BHA, kem dưỡng phục hồi và kem chống nắng. Mỗi sản phẩm đảm nhiệm một bước chăm sóc da.",
+    "images": [
+      "/products/guo-43514.webp"
+    ],
+    "variants": [
+      {
+        "id": "28888-P28888",
+        "name": "Một quy cách",
+        "price": 812000,
+        "originalPrice": 1025000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43514.webp"
+      }
+    ]
+  },
+  {
+    "id": "27352",
+    "sku": "GUO-27352",
+    "name": "Bộ chăm sóc da mụn toàn diện 5 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ năm món cho da dễ bít tắc gồm sữa rửa mặt, toner tràm cúc, dung dịch AHA và BHA, kem trà nghệ và kem chống nắng.",
+    "images": [
+      "/products/guo-39923.webp"
+    ],
+    "variants": [
+      {
+        "id": "27352-V39934",
+        "name": "Một quy cách",
+        "price": 1345000,
+        "originalPrice": 1770000,
+        "status": "Còn hàng",
+        "image": "/products/guo-39923.webp"
+      }
+    ]
+  },
+  {
+    "id": "27345",
+    "sku": "GUO-27345",
+    "name": "Bộ tẩy da chết và dưỡng phục hồi",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi kết hợp dung dịch tẩy tế bào chết AHA và BHA với kem dưỡng ẩm phục hồi da.",
+    "images": [
+      "/products/guo-27342.webp"
+    ],
+    "variants": [
+      {
+        "id": "27345-P27345",
+        "name": "Một quy cách",
+        "price": 619000,
+        "originalPrice": 700000,
+        "status": "Còn hàng",
+        "image": "/products/guo-27342.webp"
+      }
+    ]
+  },
+  {
+    "id": "20994",
+    "sku": "GUO-20994",
+    "name": "Bộ Sạch Mụn x2 gồm 4 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ bốn món cho da dễ nổi mụn, gồm sữa rửa mặt than tre, toner cân bằng da, serum chấm mụn và kem trà nghệ.",
+    "images": [
+      "/products/guo-35946.webp"
+    ],
+    "variants": [
+      {
+        "id": "20994-P20994",
+        "name": "Một quy cách",
+        "price": 1209000,
+        "originalPrice": 1435000,
+        "status": "Còn hàng",
+        "image": "/products/guo-35946.webp"
+      }
+    ]
+  },
+  {
+    "id": "14035",
+    "sku": "GUO-14035",
+    "name": "Bộ Phục Hồi Tái Tạo",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba gồm sữa rửa mặt, nước cân bằng da và kem dưỡng phục hồi, dành cho các bước làm sạch và duy trì độ ẩm.",
+    "images": [
+      "/products/guo-25414.webp"
+    ],
+    "variants": [
+      {
+        "id": "14035-P14035",
+        "name": "Một quy cách",
+        "price": 839000,
+        "originalPrice": 965000,
+        "status": "Còn hàng",
+        "image": "/products/guo-25414.webp"
+      }
+    ]
+  },
+  {
+    "id": "14037",
+    "sku": "GUO-14037",
+    "name": "Bộ Sạch Mụn Detox 5 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ năm món kết hợp sữa rửa mặt, toner, mặt nạ đất sét, serum chấm mụn và kem trà nghệ để chăm sóc da dầu mụn.",
+    "images": [
+      "/products/guo-35925.webp"
+    ],
+    "variants": [
+      {
+        "id": "14037-P14037",
+        "name": "Một quy cách",
+        "price": 1529000,
+        "originalPrice": 1755000,
+        "status": "Còn hàng",
+        "image": "/products/guo-35925.webp"
+      }
+    ]
+  },
+  {
+    "id": "21329",
+    "sku": "GUO-21329",
+    "name": "Bộ Sạch Mụn Chuyên Sâu có toner 6 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ sáu món gồm dầu tẩy trang, sữa rửa mặt, toner, mặt nạ đất sét, serum chấm mụn và kem trà nghệ.",
+    "images": [
+      "/products/guo-35939.webp"
+    ],
+    "variants": [
+      {
+        "id": "21329-P21329",
+        "name": "Một quy cách",
+        "price": 1799000,
+        "originalPrice": 2045000,
+        "status": "Còn hàng",
+        "image": "/products/guo-35939.webp"
+      }
+    ]
+  },
+  {
+    "id": "14039",
+    "sku": "GUO-14039",
+    "name": "Bộ Trị Mụn Chuyên Sâu GUO",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ chăm sóc da mụn chuyên sâu có dầu tẩy trang, sữa rửa mặt, mặt nạ đất sét, serum chấm mụn và kem trà nghệ.",
+    "images": [
+      "/products/guo-43508.webp"
+    ],
+    "variants": [
+      {
+        "id": "14039-P14039",
+        "name": "Một quy cách",
+        "price": 1263000,
+        "originalPrice": 1590000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43508.webp"
+      }
+    ]
+  },
+  {
+    "id": "21328",
+    "sku": "GUO-21328",
+    "name": "Bộ Dưỡng Trắng Ngọc Ngà 4 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng sáng cho mặt và cơ thể gồm kem vi tảo đỏ, serum dưỡng sáng, kem rau má và kem chống nắng. Trang bán ghi tặng thêm nước tẩy trang B5.",
+    "images": [
+      "/products/guo-39895.webp"
+    ],
+    "variants": [
+      {
+        "id": "21328-V39933",
+        "name": "Một quy cách",
+        "price": 1345000,
+        "originalPrice": 1530000,
+        "status": "Còn hàng",
+        "image": "/products/guo-39895.webp"
+      }
+    ]
+  },
+  {
+    "id": "20132",
+    "sku": "GUO-20132",
+    "name": "Bộ Dưỡng Trắng Ngọc Ngà 3 món kèm mặt nạ collagen",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng sáng gồm kem vi tảo đỏ, serum dưỡng sáng và mười miếng mặt nạ collagen để tăng cường độ ẩm.",
+    "images": [
+      "/products/guo-30886.webp"
+    ],
+    "variants": [
+      {
+        "id": "20132-P20132",
+        "name": "Một quy cách",
+        "price": 1159000,
+        "originalPrice": 1320000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30886.webp"
+      }
+    ]
+  },
+  {
+    "id": "20131",
+    "sku": "GUO-20131",
+    "name": "Bộ chăm sóc da mụn và phục hồi 4 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ bốn món dành cho da cần phục hồi gồm sữa rửa mặt, toner, serum chấm mụn và kem dưỡng ẩm.",
+    "images": [
+      "/products/guo-25417.webp"
+    ],
+    "variants": [
+      {
+        "id": "20131-P20131",
+        "name": "Một quy cách",
+        "price": 1219000,
+        "originalPrice": 1435000,
+        "status": "Còn hàng",
+        "image": "/products/guo-25417.webp"
+      }
+    ]
+  },
+  {
+    "id": "20988",
+    "sku": "GUO-20988",
+    "name": "Bộ Dưỡng Trắng Hồng 2 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ đôi dưỡng sáng kết hợp serum và kem dưỡng, hướng đến vùng da xỉn màu và có vết thâm.",
+    "images": [
+      "/products/guo-30884.webp"
+    ],
+    "variants": [
+      {
+        "id": "20988-P20988",
+        "name": "Một quy cách",
+        "price": 780000,
+        "originalPrice": 870000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30884.webp"
+      }
+    ]
+  },
+  {
+    "id": "20998",
+    "sku": "GUO-20998",
+    "name": "Bộ Dưỡng Trắng Sáng Baby 4 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ dưỡng sáng gồm sữa rửa mặt, nước cân bằng, serum dưỡng sáng và mặt nạ collagen cho các bước làm sạch và cấp ẩm.",
+    "images": [
+      "/products/guo-30428.webp"
+    ],
+    "variants": [
+      {
+        "id": "20998-P20998",
+        "name": "Một quy cách",
+        "price": 1084000,
+        "originalPrice": 1210000,
+        "status": "Còn hàng",
+        "image": "/products/guo-30428.webp"
+      }
+    ]
+  },
+  {
+    "id": "21333",
+    "sku": "GUO-21333",
+    "name": "Bộ Sạch Mụn Cơ Bản 3 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ chăm sóc da mụn gồm sữa rửa mặt, toner và serum dùng cục bộ trên từng nốt mụn.",
+    "images": [
+      "/products/guo-25406.webp"
+    ],
+    "variants": [
+      {
+        "id": "21333-P21333",
+        "name": "Một quy cách",
+        "price": 849000,
+        "originalPrice": 1015000,
+        "status": "Còn hàng",
+        "image": "/products/guo-25406.webp"
+      }
+    ]
+  },
+  {
+    "id": "14038",
+    "sku": "GUO-14038",
+    "name": "Bộ Kiềm Dầu Trị Mụn Cơ Bản 3 món",
+    "category": "Bộ sản phẩm",
+    "description": "Bộ ba gồm serum chấm mụn, kem trà nghệ và mặt nạ tràm trà cho da có dầu thừa và nốt mụn.",
+    "images": [
+      "/products/guo-43506.webp"
+    ],
+    "variants": [
+      {
+        "id": "14038-P14038",
+        "name": "Một quy cách",
+        "price": 836000,
+        "originalPrice": 1050000,
+        "status": "Còn hàng",
+        "image": "/products/guo-43506.webp"
+      }
+    ]
+  }
+]
