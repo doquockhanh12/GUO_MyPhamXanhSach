@@ -52,11 +52,27 @@ Trong **Odoo → Trang web → Thương mại điện tử → Sản phẩm**, m
 | Ngưỡng hết hàng (`x_guo_stock_stop`) | 0 | Số đơn vị giữ lại khi nhận yêu cầu đặt hàng trên website GUO |
 | Ngưỡng sắp hết hàng (`available_threshold`) | 5 | Mức cảnh báo trên Kanban Odoo. Giữ tắt **Show Available Qty** nếu dùng thêm cửa hàng Odoo |
 
-Khi bật **Track Inventory**, Kanban so sánh số đơn vị nguyên khả dụng (`free_qty`) với hai ngưỡng. Số lượng bằng hoặc dưới ngưỡng hết hàng được ưu tiên xếp **Hết hàng**. Số lượng cao hơn ngưỡng này và chưa vượt ngưỡng cảnh báo được xếp **Sắp hết hàng**. Các trường hợp còn lại là **Còn hàng**.
+Khi bật **Track Inventory**, Odoo tính trường `product.template.x_guo_stock_state` tại thời điểm đọc từ số đơn vị nguyên khả dụng (`free_qty`) và hai ngưỡng do người quản lý đặt. Ngưỡng hết hàng được xét trước, kể cả khi hai ngưỡng bằng nhau hoặc nhập ngược. Nếu ngưỡng cảnh báo không cao hơn ngưỡng hết hàng thì mã đó không có khoảng **Sắp hết hàng**.
+
+| Giá trị API Odoo | Trạng thái nội bộ | Điều kiện |
+| --- | --- | --- |
+| `out` | Hết hàng | Khả dụng bằng hoặc dưới ngưỡng hết hàng |
+| `low` | Sắp hết hàng | Khả dụng trên ngưỡng hết hàng và không vượt ngưỡng cảnh báo |
+| `in` | Còn hàng | Khả dụng vượt cả hai ngưỡng |
+| `false` | Chưa theo dõi | Chưa bật **Track Inventory** cho mã này |
+
+Để đọc trạng thái riêng của một mã, hệ thống nội bộ có quyền đọc sản phẩm gửi `POST /json/2/product.template/search_read` đến Odoo với khóa Bearer chỉ lưu trên máy chủ. Yêu cầu dưới đây tra cứu chai Body Oil 50 ml.
+
+```json
+{
+  "domain": [["default_code", "=", "42129-V42386"]],
+  "fields": ["default_code", "is_storable", "x_guo_stock_state"]
+}
+```
 
 Website GUO chỉ hiển thị **Còn hàng** và **Hết hàng**. Máy chủ làm tròn xuống số lượng khả dụng và ngưỡng giữ lại, tính phần được đặt bằng số khả dụng trừ phần giữ lại, tối thiểu bằng 0. Ví dụ, nếu còn 7 đơn vị, giữ lại 2 và cảnh báo ở 10, Kanban ghi **Sắp hết hàng**, website ghi **Còn hàng** và nhận yêu cầu tối đa 5 đơn vị. Khi còn đúng 2 đơn vị, website chuyển sang **Hết hàng**. Ví dụ này chỉ minh họa cách tính.
 
-Máy chủ đọc lại giá, quyền bán và tồn khả dụng trước khi gửi yêu cầu. Website từ chối số lượng vượt phần được đặt. Số lượng và hai ngưỡng không xuất hiện trong phản hồi công khai. Việc gửi yêu cầu tạo cơ hội CRM. Nhân viên xác nhận đơn bán và xử lý tồn trong Odoo. Quy tắc giữ lại trên website không tạo phiếu giữ hàng trong kho.
+Máy chủ đọc lại giá, quyền bán và tồn khả dụng trước khi gửi yêu cầu. Trạng thái `out` luôn chặn đặt hàng. Với `low` hoặc `in`, website vẫn từ chối số lượng vượt phần được đặt. Số lượng, hai ngưỡng và mã trạng thái nội bộ không xuất hiện trong phản hồi công khai. Việc gửi yêu cầu tạo cơ hội CRM. Nhân viên xác nhận đơn bán và xử lý tồn trong Odoo. Quy tắc giữ lại trên website không tạo phiếu giữ hàng trong kho.
 
 Chỉ bật theo dõi khi đã có số lượng kiểm kê hoặc chứng từ nhập kho. Trước khi nhập hàng loạt, đối chiếu tệp Excel với từng mã và ID ngoài đã có trong Odoo. Mã chưa theo dõi ở chế độ `auto` dùng trạng thái danh mục. Việc chỉnh ngưỡng không thay đổi số lượng kiểm kê.
 
@@ -64,9 +80,9 @@ Chỉ bật theo dõi khi đã có số lượng kiểm kê hoặc chứng từ 
 
 Mỗi máy chủ Vercel dùng lại kết quả đọc Odoo trong 60 giây để hiển thị. Trang đang mở kiểm tra giá và tồn kho mỗi phút, khi người dùng quay lại trang hoặc khi kết nối mạng trở lại. Lượt làm mới cập nhật danh sách, quy cách đang chọn và giỏ hàng.
 
-Mỗi lần đồng bộ thường chỉ cần một lần đọc `product.template/search_read`. Nếu Odoo từ chối trường tùy chỉnh, máy chủ thử lại với các trường tồn kho gốc rồi mới thử riêng các trường giá. Cơ sở dữ liệu chưa có `x_guo_stock_stop` dùng ngưỡng 0. Nếu một máy chủ đã đọc được ngưỡng giữ lại dương rồi mất quyền đọc trường đó, máy chủ này tạm ngừng nhận yêu cầu cho mã liên quan. Khi Odoo gián đoạn, website có thể hiển thị kết quả gần nhất trên cùng máy chủ trong 15 phút rồi chuyển sang danh mục dự phòng. Khi đã cấu hình kết nối, yêu cầu đặt hàng cần xác minh lại thành công trước khi vào CRM.
+Mỗi lần đồng bộ thường chỉ cần một lần đọc `product.template/search_read`. Nếu Odoo từ chối trường trạng thái, máy chủ thử lại với tồn khả dụng và ngưỡng giữ lại. Nếu cần, máy chủ thử các trường tồn kho gốc rồi mới thử riêng các trường giá. Cơ sở dữ liệu chưa có `x_guo_stock_stop` dùng ngưỡng 0. Nếu một máy chủ đã đọc được ngưỡng giữ lại dương rồi mất quyền đọc trường đó, máy chủ này tạm ngừng nhận yêu cầu cho mã liên quan. Khi Odoo gián đoạn, website có thể hiển thị kết quả gần nhất trên cùng máy chủ trong 15 phút rồi chuyển sang danh mục dự phòng. Khi đã cấu hình kết nối, yêu cầu đặt hàng cần xác minh lại thành công trước khi vào CRM.
 
-Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.app/api/prices) để kiểm tra. Trường `checkedAt` ghi thời điểm kiểm tra theo UTC, `synced` đếm mã khớp duy nhất có giá VND hợp lệ và `total` đếm toàn bộ mã. `stockReadable` cho biết Odoo có trả về dữ liệu kho, còn `stockSynced` đếm mã đang theo dõi và có số lượng hợp lệ.
+Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.app/api/prices) để kiểm tra. Trường `checkedAt` ghi thời điểm kiểm tra theo UTC, `synced` đếm mã khớp duy nhất có giá VND hợp lệ và `total` đếm toàn bộ mã. `stockReadable` cho biết Odoo có trả về dữ liệu kho, còn `stockSynced` đếm mã đang theo dõi và có số lượng hợp lệ. `stockStateReadable` bằng `true` khi đọc được trường trạng thái hợp lệ của ít nhất một mã, kể cả giá trị `false` của mã chưa theo dõi.
 
 | Giá trị `source` | Ý nghĩa |
 | --- | --- |

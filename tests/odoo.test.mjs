@@ -23,6 +23,7 @@ assert.equal(baseline.source,'local');
 assert.equal(baseline.checkedAt,null);
 assert.equal(baseline.synced,0);
 assert.equal(baseline.stockReadable,null);
+assert.equal(baseline.stockStateReadable,false);
 assert.equal(baseline.stockSynced,0);
 assert.equal(baseline.total,164);
 assert.equal(baseline.prices.filter(item=>item.status==='Còn hàng').length,105);
@@ -166,6 +167,7 @@ getProducts = (url,opts) => {
   assert.equal(data.context.active_test,false);
   assert.ok(data.fields.includes('is_storable') && data.fields.includes('free_qty'));
   assert.ok(data.fields.includes('x_guo_stock_stop'));
+  assert.ok(data.fields.includes('x_guo_stock_state'));
   assert.ok(!data.fields.includes('available_threshold'));
   return Response.json([first,second]);
 };
@@ -202,12 +204,15 @@ assert.equal((await getCatalog())[0].variants[0].price,690000);
 const partial=await (await getPrices()).json();
 assert.equal(partial.source,'partial');
 assert.equal(partial.synced,1);
+assert.equal(partial.stockStateReadable,false);
 assert.equal(partial.prices.length,164);
 assert.equal(partial.prices[0].price,690000);
 assert.equal(JSON.stringify(partial).includes('private_data'),false);
 assert.equal(JSON.stringify(partial).includes('read-only'),false);
 const live = catalog.flatMap(p=>p.variants.map(item=>({...first,default_code:item.id,list_price:item.price})));
-getProducts=()=>Response.json(live);
+// Odoo returns JSON false for an unset Char on an untracked template. This
+// proves field access, not a stockout, and must not hide the local catalogue.
+getProducts=()=>Response.json(live.map(row=>({...row,x_guo_stock_state:false})));
 now+=61_000;
 const feed=await getPrices();
 assert.equal(feed.headers.get('cache-control'),'no-store');
@@ -215,8 +220,12 @@ const dataFeed=await feed.json();
 assert.equal(dataFeed.source,'odoo');
 assert.equal(dataFeed.synced,dataFeed.total);
 assert.equal(dataFeed.stockReadable,true);
+assert.equal(dataFeed.stockStateReadable,true);
 assert.equal(dataFeed.stockSynced,0);
 assert.deepEqual(dataFeed.prices.map(x=>x.status),baseline.prices.map(x=>x.status));
+await check({...order,requestId:randomUUID()},200);
+await rejectLine(hiddenLine,'OUT_OF_STOCK');
+getProducts=()=>Response.json(live);
 assert.ok(Date.parse(dataFeed.checkedAt));
 assert.ok(dataFeed.prices.every(p=>Object.keys(p).sort().join(',')==='id,originalPrice,price,status'));
 live[0].list_price=452000;
@@ -228,27 +237,55 @@ assert.equal((await (await getPrices()).json()).prices[0].price,452000);
 live[0].list_price=v.price;
 live[0].is_storable=true;
 live[0].free_qty=0;
+live[0].x_guo_stock_state='out';
 const restocked=live.find(record=>record.default_code===hiddenVariant.id);
 restocked.is_storable=true;
 restocked.free_qty=5;
+restocked.x_guo_stock_state='low';
 const third=live.find(r=>r!==live[0]&&r!==restocked);
 third.is_storable=true;
 third.free_qty=73269;
 third.x_guo_stock_stop=53429;
+third.x_guo_stock_state='in';
 now+=61_000;
 const tracked=await (await getPrices()).json();
 assert.equal(tracked.stockReadable,true);
+assert.equal(tracked.stockStateReadable,true);
 assert.equal(tracked.stockSynced,3);
 assert.equal(tracked.synced,164);
 assert.equal(tracked.prices[0].status,'Hết hàng');
 assert.equal(tracked.prices.find(r=>r.id===restocked.default_code).status,'Còn hàng');
-assert.deepEqual(Object.keys(tracked).sort(),['checkedAt','prices','source','stockReadable','stockSynced','synced','total']);
+assert.deepEqual(Object.keys(tracked).sort(),['checkedAt','prices','source','stockReadable','stockStateReadable','stockSynced','synced','total']);
 assert.ok(tracked.prices.every(p=>Object.keys(p).sort().join(',')==='id,originalPrice,price,status'));
-const privateFields=/free_qty|remaining|73269|threshold|lowStock|is_storable|x_guo_stock_stop|53429/;
+assert.ok(tracked.prices.every(p=>['Còn hàng','Hết hàng'].includes(p.status)));
+const privateFields=/free_qty|remaining|73269|threshold|lowStock|is_storable|x_guo_stock_stop|53429|x_guo_stock_state|"(?:out|low|in)"/;
 assert.doesNotMatch(JSON.stringify(tracked),privateFields);
 assert.doesNotMatch(JSON.stringify(await getPriceSnapshot()),privateFields);
 await rejectLine({},'OUT_OF_STOCK');
 await check({...order,requestId:randomUUID(),lines:[hiddenLine]},200);
+// Both the native classification and physical availability must allow a sale.
+live[0].free_qty=7;
+await rejectLine({},'OUT_OF_STOCK');
+assert.equal((await (await getPrices()).json()).prices[0].status,'Hết hàng');
+live[0].x_guo_stock_state='low';
+await check({...order,requestId:randomUUID()},200);
+assert.equal((await (await getPrices()).json()).prices[0].status,'Còn hàng');
+live[0].x_guo_stock_state='in';
+live[0].free_qty=0;
+await rejectLine({quantity:1},'OUT_OF_STOCK');
+live[0].free_qty=4;
+live[0].x_guo_stock_stop=4;
+await rejectLine({quantity:1},'OUT_OF_STOCK');
+live[0].x_guo_stock_stop=3;
+await rejectLine({},'INSUFFICIENT_STOCK');
+live[0].x_guo_stock_stop=0;
+await check({...order,requestId:randomUUID()},200);
+live[0].x_guo_stock_state=false;
+await rejectLine({},'INVENTORY_UNAVAILABLE');
+live[0].x_guo_stock_state='unknown';
+await rejectLine({},'INVENTORY_UNAVAILABLE');
+for(const row of [live[0],restocked,third]) delete row.x_guo_stock_state;
+delete live[0].x_guo_stock_stop;
 // Checkout bypasses the 60 s display cache and checks the current whole units.
 live[0].free_qty=1.8;
 await rejectLine({},'INSUFFICIENT_STOCK');
@@ -290,6 +327,24 @@ third.x_guo_stock_stop=0;
 await check({...order,requestId:randomUUID()},200);
 delete live[0].x_guo_stock_stop;
 delete third.x_guo_stock_stop;
+// Older installations may have a working hold but no computed status. Losing
+// the status field alone cannot bypass an existing hold or cause a third read.
+for(const status of [400,403,422,500]) {
+  const attempts=[];
+  getProducts=(_url,opts)=>{
+    const {fields}=JSON.parse(opts.body);
+    attempts.push(fields);
+    if(fields.includes('x_guo_stock_state')) {
+      return Response.json({name:'builtins.ValueError',message:"Invalid field 'x_guo_stock_state' on 'product.template'"},{status});
+    }
+    return Response.json([{...live[0],x_guo_stock_stop:2}]);
+  };
+  await rejectLine({quantity:2},'INSUFFICIENT_STOCK');
+  assert.deepEqual(attempts.map(fields=>[fields.includes('x_guo_stock_state'),fields.includes('x_guo_stock_stop')]),[[true,true],[false,true]]);
+  assert.equal((await (await getPrices()).json()).stockStateReadable,false);
+}
+getProducts=()=>Response.json([{...live[0],x_guo_stock_stop:0}]);
+await check({...order,requestId:randomUUID()},200);
 // A database without the custom field can still enforce native stock, including
 // an Odoo JSON-2 ValueError (HTTP 500) indicating an unknown field.
 for (const status of [400,403,422,500]) {
@@ -303,7 +358,7 @@ for (const status of [400,403,422,500]) {
     return Response.json(live);
   };
   await rejectLine({quantity:4},'INSUFFICIENT_STOCK');
-  assert.deepEqual(attempts.map(fields=>[fields.includes('free_qty'),fields.includes('x_guo_stock_stop')]),[[true,true],[true,false]]);
+  assert.deepEqual(attempts.map(fields=>[fields.includes('free_qty'),fields.includes('x_guo_stock_stop')]),[[true,true],[true,true],[true,false]]);
   assert.equal((await (await getPrices()).json()).stockSynced,3);
 }
 const beforeOutage=reads;
@@ -329,14 +384,16 @@ getProducts=(_url,opts)=>JSON.parse(opts.body).fields.includes('free_qty')
 now+=61_000;
 const beforeLegacy=reads;
 const legacy=await (await getPrices()).json();
-assert.equal(reads,beforeLegacy+3);
+assert.equal(reads,beforeLegacy+4);
 assert.equal(legacy.source,'odoo');
 assert.equal(legacy.stockReadable,false);
+assert.equal(legacy.stockStateReadable,false);
 assert.equal(legacy.stockSynced,0);
 await rejectLine({},'INVENTORY_UNAVAILABLE');
 process.env.ODOO_STOCK_MODE='off';
 await check({...order,requestId:randomUUID()},200);
 assert.equal((await (await getPrices()).json()).stockReadable,null);
+assert.equal((await (await getPrices()).json()).stockStateReadable,false);
 process.env.ODOO_STOCK_MODE='required';
 await rejectLine({},'INVENTORY_UNAVAILABLE');
 getProducts=()=>Response.json([originalRow]);

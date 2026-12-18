@@ -17,6 +17,7 @@ type Template = {
   is_storable?: boolean;
   free_qty?: number;
   x_guo_stock_stop?: number;
+  x_guo_stock_state?: 'out' | 'low' | 'in' | false;
 };
 type Mode = 'auto' | 'required' | 'off';
 // Missing entries are unverified. "catalogue" is not a synthetic quantity.
@@ -41,17 +42,26 @@ function wholeUnits(value: unknown) {
   if (Number.isSafeInteger(units)) return Math.max(0, units);
 }
 
+function hasStockState(record?: Template | null) {
+  const state = record?.x_guo_stock_state;
+  if (record?.is_storable === false) return state === false;
+  return record?.is_storable === true && (state === 'out' || state === 'low' || state === 'in');
+}
+
 // GUO imports one template per SKU. Untracked zeroes have no inventory meaning.
 // A missing custom field on a legacy database defaults to zero. If we already
 // observed a hold, losing the field cannot silently release that stock.
 function available(record: Template, setting: Mode, priceOnly: boolean, last?: Observation) {
   if (setting === 'off') return 'catalogue';
   if (priceOnly && last?.tracked) return;
+  if (record.x_guo_stock_state !== undefined && !hasStockState(record)) return;
   if (record.is_storable === true) {
     if (last?.held && record.x_guo_stock_stop === undefined) return;
     const free = wholeUnits(record.free_qty);
     const stop = record.x_guo_stock_stop === undefined ? 0 : wholeUnits(record.x_guo_stock_stop);
-    if (free !== undefined && stop !== undefined) return Math.max(0, free - stop);
+    if (free === undefined || stop === undefined) return;
+    // A native block always wins. A positive status cannot bypass the hold.
+    return record.x_guo_stock_state === 'out' ? 0 : Math.max(0, free - stop);
   } else if (setting === 'auto' && (record.is_storable === false || priceOnly)) {
     return 'catalogue';
   }
@@ -71,6 +81,7 @@ function snapshot(rows: Template[], setting: Mode, previous: Map<string, Observa
     const record = templates.get(code);
     return typeof record?.is_storable === 'boolean' && Number.isFinite(record.free_qty);
   }) : null;
+  const stockStateReadable = attempted && setting !== 'off' && codes.some(code => hasStockState(templates.get(code)));
   let synced = 0, stockSynced = 0;
   const catalogue = local.map(product => ({
     ...product,
@@ -107,7 +118,7 @@ function snapshot(rows: Template[], setting: Mode, previous: Map<string, Observa
     catalogue, stock,
     status: {
       source: synced === codes.length ? 'odoo' : synced > 0 ? 'partial' : 'local',
-      synced, stockReadable, stockSynced, total: codes.length,
+      synced, stockReadable, stockStateReadable, stockSynced, total: codes.length,
       checkedAt: attempted ? new Date(now).toISOString() : null,
     },
   };
@@ -120,7 +131,7 @@ async function stockFieldsRejected(response: Response) {
   // Only retry schema errors, never timeouts or unrelated server failures.
   const error = await response.json().catch(() => null);
   return typeof error?.message === 'string' &&
-    /\binvalid field(?: name)? ['"]?(?:x_guo_stock_stop|free_qty|is_storable)\b/i.test(error.message);
+    /\binvalid field(?: name)? ['"]?(?:x_guo_stock_state|x_guo_stock_stop|free_qty|is_storable)\b/i.test(error.message);
 }
 
 async function readRows(setting: Mode): Promise<Template[]> {
@@ -137,18 +148,22 @@ async function readRows(setting: Mode): Promise<Template[]> {
     }),
     cache: 'no-store', redirect: 'error', signal,
   });
-  const withStock = setting !== 'off';
   const standardFields = [...priceFields, ...stockFields];
-  let response = await search(withStock ? [...standardFields, 'x_guo_stock_stop'] : priceFields);
-  if (withStock && !response.ok && await stockFieldsRejected(response)) {
-    // Preserve real stock on installations lacking the optional GUO cutoff.
-    response = await search(standardFields);
-    if (!response.ok && await stockFieldsRejected(response)) response = await search(priceFields);
+  const cutoffFields = [...standardFields, 'x_guo_stock_stop'];
+  // Preserve the hold on older installations missing the computed status.
+  const fieldSets = setting === 'off' ? [priceFields] : [
+    [...cutoffFields, 'x_guo_stock_state'], cutoffFields, standardFields, priceFields,
+  ];
+  for (const fields of fieldSets) {
+    const response = await search(fields);
+    if (response.ok) {
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) throw new Error('Invalid Odoo response');
+      return rows;
+    }
+    if (!await stockFieldsRejected(response)) break;
   }
-  if (!response.ok) throw new Error('Odoo read failed');
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows)) throw new Error('Invalid Odoo response');
-  return rows;
+  throw new Error('Odoo read failed');
 }
 
 type Snapshot = ReturnType<typeof snapshot>;
