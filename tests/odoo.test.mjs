@@ -165,6 +165,8 @@ getProducts = (url,opts) => {
   assert.equal(data.domain[0][2].length,164);
   assert.equal(data.context.active_test,false);
   assert.ok(data.fields.includes('is_storable') && data.fields.includes('free_qty'));
+  assert.ok(data.fields.includes('x_guo_stock_stop'));
+  assert.ok(!data.fields.includes('available_threshold'));
   return Response.json([first,second]);
 };
 const [fresh,cached]=await Promise.all([getCatalog(),getCatalog()]);
@@ -232,6 +234,7 @@ restocked.free_qty=5;
 const third=live.find(r=>r!==live[0]&&r!==restocked);
 third.is_storable=true;
 third.free_qty=73269;
+third.x_guo_stock_stop=53429;
 now+=61_000;
 const tracked=await (await getPrices()).json();
 assert.equal(tracked.stockReadable,true);
@@ -241,8 +244,9 @@ assert.equal(tracked.prices[0].status,'Hết hàng');
 assert.equal(tracked.prices.find(r=>r.id===restocked.default_code).status,'Còn hàng');
 assert.deepEqual(Object.keys(tracked).sort(),['checkedAt','prices','source','stockReadable','stockSynced','synced','total']);
 assert.ok(tracked.prices.every(p=>Object.keys(p).sort().join(',')==='id,originalPrice,price,status'));
-assert.doesNotMatch(JSON.stringify(tracked),/free_qty|remaining|73269|threshold|lowStock|is_storable/);
-assert.doesNotMatch(JSON.stringify(await getPriceSnapshot()),/free_qty|remaining|73269|threshold|lowStock|is_storable/);
+const privateFields=/free_qty|remaining|73269|threshold|lowStock|is_storable|x_guo_stock_stop|53429/;
+assert.doesNotMatch(JSON.stringify(tracked),privateFields);
+assert.doesNotMatch(JSON.stringify(await getPriceSnapshot()),privateFields);
 await rejectLine({},'OUT_OF_STOCK');
 await check({...order,requestId:randomUUID(),lines:[hiddenLine]},200);
 // Checkout bypasses the 60 s display cache and checks the current whole units.
@@ -258,6 +262,55 @@ assert.deepEqual(await check(accepted,200),proof);
 assert.equal(reads,acceptedReads);
 assert.equal(posts.length,acceptedPosts);
 await rejectLine({},'OUT_OF_STOCK');
+// Native free_qty remains untouched. GUO only offers the whole units above the hold.
+live[0].free_qty=4.8;
+live[0].x_guo_stock_stop=3.9;
+const beforeHoldRead=reads;
+await rejectLine({},'INSUFFICIENT_STOCK');
+assert.equal(reads,beforeHoldRead+1);
+assert.equal((await (await getPrices()).json()).prices[0].status,'Còn hàng');
+await check({...order,requestId:randomUUID(),lines:[{...line,quantity:1}]},200);
+live[0].free_qty=3;
+await rejectLine({quantity:1},'OUT_OF_STOCK');
+assert.equal((await (await getPrices()).json()).prices[0].status,'Hết hàng');
+live[0].x_guo_stock_stop=9;
+await rejectLine({quantity:1},'OUT_OF_STOCK');
+delete live[0].x_guo_stock_stop;
+await rejectLine({quantity:1},'INVENTORY_UNAVAILABLE');
+live[0].x_guo_stock_stop='1';
+await rejectLine({quantity:1},'INVENTORY_UNAVAILABLE');
+live[0].x_guo_stock_stop=-2;
+await rejectLine({quantity:4},'INSUFFICIENT_STOCK');
+await check({...order,requestId:randomUUID(),lines:[{...line,quantity:3}]},200);
+live[0].x_guo_stock_stop=1;
+await check({...order,requestId:randomUUID()},200);
+// Clearing the cutoff explicitly makes subsequent legacy reads safe.
+live[0].x_guo_stock_stop=0;
+third.x_guo_stock_stop=0;
+await check({...order,requestId:randomUUID()},200);
+delete live[0].x_guo_stock_stop;
+delete third.x_guo_stock_stop;
+// A database without the custom field can still enforce native stock, including
+// an Odoo JSON-2 ValueError (HTTP 500) indicating an unknown field.
+for (const status of [400,403,422,500]) {
+  const attempts=[];
+  getProducts=(_url,opts)=>{
+    const {fields}=JSON.parse(opts.body);
+    attempts.push(fields);
+    if(fields.includes('x_guo_stock_stop')) {
+      return Response.json({name:'builtins.ValueError',message:"Invalid field 'x_guo_stock_stop' on 'product.template'"},{status});
+    }
+    return Response.json(live);
+  };
+  await rejectLine({quantity:4},'INSUFFICIENT_STOCK');
+  assert.deepEqual(attempts.map(fields=>[fields.includes('free_qty'),fields.includes('x_guo_stock_stop')]),[[true,true],[true,false]]);
+  assert.equal((await (await getPrices()).json()).stockSynced,3);
+}
+const beforeOutage=reads;
+getProducts=()=>Response.json({message:'Database error'},{status:500});
+await rejectLine({},'INVENTORY_UNAVAILABLE');
+assert.equal(reads,beforeOutage+1);
+getProducts=()=>Response.json(live);
 live[0].free_qty=3;
 live[0].sale_ok=false;
 await rejectLine({},'OUT_OF_STOCK');
@@ -274,7 +327,9 @@ getProducts=(_url,opts)=>JSON.parse(opts.body).fields.includes('free_qty')
   ? new Response('Unknown stock field',{status:400})
   : Response.json(live.map(({is_storable,free_qty,...row})=>row));
 now+=61_000;
+const beforeLegacy=reads;
 const legacy=await (await getPrices()).json();
+assert.equal(reads,beforeLegacy+3);
 assert.equal(legacy.source,'odoo');
 assert.equal(legacy.stockReadable,false);
 assert.equal(legacy.stockSynced,0);

@@ -16,11 +16,12 @@ type Template = {
   active: boolean;
   is_storable?: boolean;
   free_qty?: number;
+  x_guo_stock_stop?: number;
 };
 type Mode = 'auto' | 'required' | 'off';
 // Missing entries are unverified. "catalogue" is not a synthetic quantity.
 type Stock = Map<string, number | 'catalogue'>;
-type Observation = {variant: Variant; tracked: boolean; until: number};
+type Observation = {variant: Variant; tracked: boolean; held: boolean; until: number};
 
 function mode(): Mode {
   const setting = process.env.ODOO_STOCK_MODE?.trim().toLowerCase();
@@ -34,15 +35,23 @@ function isValidPrice(record?: Template | null): record is Template {
     Number.isSafeInteger(record.list_price * 99 * 50);
 }
 
-// Odoo 20 calculates free_qty per template from its variants. GUO imports one
-// template per SKU. Zero on an untracked item has no inventory meaning.
-function available(record: Template, setting: Mode, priceOnly: boolean) {
+function wholeUnits(value: unknown) {
+  if (typeof value !== 'number') return;
+  const units = Math.floor(value);
+  if (Number.isSafeInteger(units)) return Math.max(0, units);
+}
+
+// GUO imports one template per SKU. Untracked zeroes have no inventory meaning.
+// A missing custom field on a legacy database defaults to zero. If we already
+// observed a hold, losing the field cannot silently release that stock.
+function available(record: Template, setting: Mode, priceOnly: boolean, last?: Observation) {
   if (setting === 'off') return 'catalogue';
+  if (priceOnly && last?.tracked) return;
   if (record.is_storable === true) {
-    const free = record.free_qty;
-    if (typeof free === 'number' && Number.isFinite(free) && Number.isSafeInteger(Math.floor(free))) {
-      return Math.max(0, Math.floor(free));
-    }
+    if (last?.held && record.x_guo_stock_stop === undefined) return;
+    const free = wholeUnits(record.free_qty);
+    const stop = record.x_guo_stock_stop === undefined ? 0 : wholeUnits(record.x_guo_stock_stop);
+    if (free !== undefined && stop !== undefined) return Math.max(0, free - stop);
   } else if (setting === 'auto' && (record.is_storable === false || priceOnly)) {
     return 'catalogue';
   }
@@ -74,9 +83,7 @@ function snapshot(rows: Template[], setting: Mode, previous: Map<string, Observa
         return fallback;
       }
       synced++;
-      // A sudden loss of stock fields must not reopen a previously tracked SKU.
-      const level = priceOnly && last?.tracked && setting !== 'off'
-        ? undefined : available(record, setting, priceOnly);
+      const level = available(record, setting, priceOnly, last);
       const price = record.list_price;
       const originalPrice = variant.originalPrice && variant.originalPrice > price ? variant.originalPrice : null;
       let status = fallback.status;
@@ -89,7 +96,9 @@ function snapshot(rows: Template[], setting: Mode, previous: Map<string, Observa
       const result = {...variant, price, originalPrice, status};
       // Fall back only for display. Checkout accepts a fresh, valid reading only.
       if (level !== undefined) previous.set(variant.id, {
-        variant: result, tracked: typeof level === 'number', until: now + 15 * 60_000,
+        variant: result, tracked: typeof level === 'number',
+        held: typeof level === 'number' && (record.x_guo_stock_stop ?? 0) >= 1,
+        until: now + 15 * 60_000,
       });
       return result;
     }),
@@ -102,6 +111,16 @@ function snapshot(rows: Template[], setting: Mode, previous: Map<string, Observa
       checkedAt: attempted ? new Date(now).toISOString() : null,
     },
   };
+}
+
+async function stockFieldsRejected(response: Response) {
+  if ([400, 403, 422].includes(response.status)) return true;
+  if (response.status !== 500) return false;
+  // JSON-2 can report an unknown model field as a ValueError with HTTP 500.
+  // Only retry schema errors, never timeouts or unrelated server failures.
+  const error = await response.json().catch(() => null);
+  return typeof error?.message === 'string' &&
+    /\binvalid field(?: name)? ['"]?(?:x_guo_stock_stop|free_qty|is_storable)\b/i.test(error.message);
 }
 
 async function readRows(setting: Mode): Promise<Template[]> {
@@ -119,10 +138,12 @@ async function readRows(setting: Mode): Promise<Template[]> {
     cache: 'no-store', redirect: 'error', signal,
   });
   const withStock = setting !== 'off';
-  let response = await search(withStock ? [...priceFields, ...stockFields] : priceFields);
-  // Older databases or restricted API users may expose only the price fields.
-  if (withStock && [400, 403, 422].includes(response.status)) {
-    response = await search(priceFields);
+  const standardFields = [...priceFields, ...stockFields];
+  let response = await search(withStock ? [...standardFields, 'x_guo_stock_stop'] : priceFields);
+  if (withStock && !response.ok && await stockFieldsRejected(response)) {
+    // Preserve real stock on installations lacking the optional GUO cutoff.
+    response = await search(standardFields);
+    if (!response.ok && await stockFieldsRejected(response)) response = await search(priceFields);
   }
   if (!response.ok) throw new Error('Odoo read failed');
   const rows: unknown = await response.json();
