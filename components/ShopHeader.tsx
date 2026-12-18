@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ArrowRight, ChevronDown, Heart, Leaf, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import { trackSelect } from "@/lib/analytics";
@@ -68,7 +69,7 @@ function ShopSearch({ onSearch, close }: Pick<Props, "onSearch"> & { close: () =
               key={product.id}
               onClick={() => { trackSelect(product, variant); close(); }}
             >
-              <img src={product.images[0]} alt="" width="52" height="52" />
+              <Image src={product.images[0]} alt="" width={52} height={52} quality={90} />
               <span>{product.name}<small>{currency.format(variant.price)}</small></span>
               <ArrowRight size={16} />
             </a>

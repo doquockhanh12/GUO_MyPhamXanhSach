@@ -78,4 +78,10 @@ Việc mở mục giá cho thấy khách muốn đọc giá. Khi đánh giá y�
 
 ## Dữ liệu và quyền riêng tư
 
-Google Analytics chỉ khởi chạy sau khi đồng ý. Có thể thay đổi ở **Quyền riêng tư** cuối trang. Tên, email, điện thoại, địa chỉ, lời nhắn và chuỗi tìm kiếm không được đưa vào sự kiện phân tích. Giỏ hàng được lưu tại trình duyệt bằng mã và số lượng. Ảnh bìa dùng hình nhúng trong bảng dữ liệu. Trang chi tiết có thể tải ảnh lớn từ guo.vn khi có. Ảnh chủ đạo Body Oil là hình minh họa tạo cho đồ án.
+Google Analytics chỉ khởi chạy sau khi đồng ý. Có thể thay đổi ở **Quyền riêng tư** cuối trang. Tên, email, điện thoại, địa chỉ, lời nhắn và chuỗi tìm kiếm không được đưa vào sự kiện phân tích. Giỏ hàng được lưu tại trình duyệt bằng mã và số lượng.
+
+## Ảnh sản phẩm
+
+Thư mục `public/products` chứa 156 ảnh từ [danh mục GUO](https://guo.vn/san-pham). Ảnh bìa của 73 sản phẩm có chiều rộng từ 960 đến 2.000 px. Danh sách, kết quả tìm kiếm và giỏ hàng dùng Next.js Image để chọn kích thước theo màn hình. Trang chi tiết và trình phóng to dùng trực tiếp ảnh gốc lưu cùng website. Hình minh họa Body Oil chỉ dùng ở banner trang chủ.
+
+Khi thay ảnh, lưu tệp mới vào `public/products` và ghi nguồn vào `data/photo-sources.json`. Trong `data/catalog.json`, dùng `images[0]` cho ảnh bìa, các ảnh kế tiếp cho thư viện và `variants[].image` cho từng lựa chọn. Có thể dùng chung ảnh bìa cho những mã không có ảnh riêng. Ưu tiên ảnh không in giá vì giá bán được đọc từ Odoo. Chạy `npm test` để kiểm tra đường dẫn của mọi lựa chọn.

@@ -441,7 +441,7 @@ function BasketItem({ line, change }: {
         alt=""
         width={96}
         height={110}
-        unoptimized
+        quality={90}
         className={styles.image}
       />
       <div className={styles.itemDetails}>

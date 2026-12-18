@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Heart, MessageCircle, Minus, Plus, ShoppingBag } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeft, Check, ChevronRight, Heart, MessageCircle, Minus, Plus, ShoppingBag } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import { useAnalyticsConsent } from "@/components/Analytics";
 import {
@@ -8,7 +9,7 @@ import {
 } from "@/lib/analytics";
 import type { Product, Variant } from "@/lib/types";
 import { categories, chooseVariant, consult, currency, detailsHash, discount, useCatalogue } from "./ShopCatalog";
-import coverUrls from "@/data/cover-urls.json";
+import { ProductGallery } from "./ProductGallery";
 
 const ingredients: Record<string, string> = {
   "44499": "Arbutin, dẫn xuất vitamin C, glutathione và acetyl tyrosine.",
@@ -101,6 +102,11 @@ function HeartButton({ product, liked, toggleLike }: Favorites & { product: Prod
 
 type ProductProps = Favorites & { product: Product; variant: Variant };
 
+// Use the full set on the shelf. A filtered size or shade can have its own photo.
+function displayImage(product: Product, variant: Variant) {
+  return variant.id === chooseVariant(product.variants).id ? product.images[0] : variant.image;
+}
+
 export function ProductCard({ product, variant, ...favorites }: ProductProps) {
   const { add } = useCart();
   const available = variant.status === "Còn hàng";
@@ -113,7 +119,8 @@ export function ProductCard({ product, variant, ...favorites }: ProductProps) {
     <article className="shop-card">
       <a href={href} onClick={open} className="shop-card-link">
         <div className="shop-card-art" data-item={product.id}>
-          <img src={variant.image || product.images[0]} alt="" loading="lazy" width="360" height="360" />
+          <Image src={displayImage(product, variant)} alt="" quality={90} width={360} height={360}
+            sizes="(max-width: 760px) 46vw, (max-width: 950px) 31vw, (max-width: 1505px) 23vw, 316px" />
           {!available && <small>{variant.status}</small>}
         </div>
         <div className="shop-card-copy">
@@ -174,9 +181,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
   const [variantId, setVariantId] = useState(initial.id);
   const variant = product.variants.find(v => v.id === variantId) ?? initial;
   const [quantity, setQuantity] = useState(1);
-  const illustration = product.id === "42129" ? "/hero.webp" : "";
-  const photos = Array.from(new Set([illustration, ...product.images, ...product.variants.map(v => v.image)].filter(Boolean)));
-  const [photo, setPhoto] = useState(() => illustration ? 0 : Math.max(0, photos.indexOf(initial.image)));
+  const [photo, setPhoto] = useState(() => displayImage(product, initial));
   const category = categories.find(c => c.name === product.category);
   const available = variant.status === "Còn hàng";
   const savings = discount(variant);
@@ -190,10 +195,10 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
   }, [consent, product, variant]);
 
   function select(next: Variant) {
+    setPhoto(next.image);
     if (variant.id === next.id) return;
     setVariantId(next.id);
     setQuantity(1);
-    if (variant.image !== next.image) setPhoto(Math.max(0, photos.indexOf(next.image)));
     trackVariant(product, next);
   }
 
@@ -209,32 +214,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
         <a href={"#" + (category?.key || "san-pham")}>{product.category}</a>
       </nav>
       <div className="shop-detail-columns">
-        <div className="shop-photos">
-          <div className="shop-big-photo">
-            <img src={photos[photo]} alt={product.name} width="550" height="550"
-              className={photos[photo] === illustration ? "shop-illustration" : undefined} />
-            {photos[photo] === illustration && <span className="shop-caption">Ảnh minh họa</span>}
-            {photos[photo] === product.images[0] && <img src={(coverUrls as Record<string, string>)[product.id]}
-              className="shop-original" referrerPolicy="no-referrer" alt=""
-              width="550" height="550"
-              onLoad={event => { event.currentTarget.style.opacity = "1"; }} />}
-            {photos.length > 1 && (
-              <>
-                <button className="guo-icon prev" aria-label="Ảnh trước"
-                  onClick={() => setPhoto((photo + photos.length - 1) % photos.length)}><ChevronLeft /></button>
-                <button className="guo-icon next" aria-label="Ảnh sau"
-                  onClick={() => setPhoto((photo + 1) % photos.length)}><ChevronRight /></button>
-              </>
-            )}
-          </div>
-          {photos.length > 1 && <div className="shop-thumbnails">
-            {photos.map((src, i) => (
-              <button key={src} aria-label={"Xem ảnh " + (i + 1)} aria-pressed={i === photo} onClick={() => setPhoto(i)}>
-                <img src={src} alt="" width="72" height="72" loading="lazy" />
-              </button>
-            ))}
-          </div>}
-        </div>
+        <ProductGallery product={product} photo={photo} onChange={setPhoto} />
         <div className="shop-buy">
           <p className="shop-meta">{product.sku}</p>
           <h1>{product.name}</h1>
