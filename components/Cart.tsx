@@ -1,5 +1,3 @@
-"use client";
-
 import Image from "next/image";
 import {
   createContext,
@@ -17,7 +15,7 @@ import {
 } from "lucide-react";
 import { trackCart, trackCheckout, trackLead } from "@/lib/analytics";
 import type { CartLine, Product, Variant } from "@/lib/types";
-import { currency as vnd } from "./ShopCatalog";
+import { currency as vnd, inStock, stockLabel } from "./ShopCatalog";
 import styles from "./Cart.module.css";
 
 type CartContextValue = {
@@ -48,7 +46,7 @@ function readCart(products: ReadonlyMap<string, Product>): CartLine[] {
     for (const row of stored) {
       const product = products.get(row?.productId);
       const variant = product?.variants.find(option => option.id === row.variantId);
-      if (!product || !variant || variant.status !== "Còn hàng") continue;
+      if (!product || !variant) continue;
       if (!Number.isInteger(row.quantity) || row.quantity < 1) continue;
       items.set(variant.id, { product, variant, quantity: Math.min(row.quantity, maxQuantity) });
       if (items.size === maxLines) break;
@@ -74,11 +72,19 @@ export function useCart() {
   return cart;
 }
 
-export function CartProvider({ children, catalogue }: { children: ReactNode; catalogue: Product[] }) {
+type CartProps = {
+  children: ReactNode;
+  catalogue: Product[];
+  refresh: (force?: boolean, soldOutId?: string) => void;
+};
+
+export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const products = useMemo(() => new Map(catalogue.map(p => [p.id, p])), [catalogue]);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [notice, setNotice] = useState("");
+  const [review, setReview] = useState("");
+  const [draft, setDraft] = useState<FormData | null>(null);
   const [note, setNote] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [posting, setPosting] = useState(false);
@@ -88,6 +94,8 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
   const hydrated = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const unavailable = lines.some(line => !inStock(line.variant));
 
   useEffect(() => {
     function restore() {
@@ -95,7 +103,9 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
       setLines(latestLines.current);
     }
     function sync(event: StorageEvent) {
-      if (event.key === storageKey || event.key === null) restore();
+      if (event.key !== storageKey && event.key !== null) return;
+      restore();
+      setReview("Giỏ hàng vừa thay đổi ở một cửa sổ khác. Vui lòng xem lại trước khi đặt hàng.");
     }
     function consult(event: Event) {
       if (pending.current) return;
@@ -106,17 +116,24 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
       restore();
       hydrated.current = true;
     } else {
-      // Reprice in memory even if this browser blocks localStorage.
+      // Retain sold-out lines until the shopper removes them or the variant returns.
       const previous = latestLines.current;
       const next = previous.flatMap(line => {
         const product = products.get(line.product.id);
         const variant = product?.variants.find(item => item.id === line.variant.id);
-        return product && variant?.status === "Còn hàng"
+        return product && variant
           ? [{ product, variant, quantity: line.quantity }] : [];
       });
-      if (previous.length !== next.length || next.some((line, i) => line.variant.price !== previous[i].variant.price)) {
-        setNotice("Giá hoặc tình trạng sản phẩm vừa thay đổi. Vui lòng kiểm tra lại giỏ hàng.");
-        saveCart(next);
+      if (previous.length !== next.length || next.some(({ variant }, i) =>
+        variant.price !== previous[i].variant.price || variant.status !== previous[i].variant.status
+      )) {
+        setReview("Giá hoặc tình trạng sản phẩm vừa thay đổi. Vui lòng xem lại giỏ hàng.");
+        // Price and availability are never part of the persisted cart.
+        if (previous.length !== next.length) saveCart(next);
+        else {
+          latestLines.current = next;
+          setLines(next);
+        }
       }
     }
     window.addEventListener("storage", sync);
@@ -160,8 +177,8 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
     const current = latestLines.current;
     const existing = current.find(line => line.variant.id === variant.id);
     setNotice("");
-    if (variant.status !== "Còn hàng") {
-      setNotice("Lựa chọn này chưa sẵn sàng để đặt hàng.");
+    if (!inStock(variant) && delta > 0) {
+      setNotice("Hết hàng");
       return;
     }
     if (!existing && current.length >= maxLines) {
@@ -174,6 +191,7 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
       setNotice("Giỏ hàng đã đạt giới hạn 99 sản phẩm cho lựa chọn này.");
     }
     if (quantity === previous) return;
+    setReview("");
     const updated = { product, variant, quantity };
     const next = existing
       ? current.map(line => line === existing ? updated : line).filter(line => line.quantity > 0)
@@ -184,16 +202,22 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
     });
   }
 
+  function openCart() {
+    setScreen("cart");
+    refresh();
+  }
+
   function add(product: Product, variant: Variant, quantity: number) {
     if (pending.current || quantity < 1) return;
     changeQuantity(product, variant, quantity);
-    setScreen("cart");
+    openCart();
   }
 
   function close() {
     if (pending.current) return;
     setScreen(null);
     setReceipt(null);
+    setDraft(null);
     setNotice("");
     setNote("");
     attempt.current = null;
@@ -203,7 +227,7 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
     event.preventDefault();
     if (pending.current || !screen || screen === "cart") return;
     const isOrder = screen === "order";
-    if (isOrder && !lines.length) return;
+    if (isOrder && (!lines.length || unavailable || review)) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const read = (field: string) => String(data.get(field) ?? "").trim();
@@ -251,6 +275,23 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
       });
       const result = await response.json();
       if (!response.ok || result?.ok !== true || typeof result.reference !== "string" || !result.reference) {
+        if (isOrder && response.status === 409 &&
+            ["OUT_OF_STOCK", "INSUFFICIENT_STOCK", "STALE_PRICE"].includes(result?.code)) {
+          const line = lines.find(item => item.variant.id === result.variantId);
+          const choice = line && line.product.variants.length > 1 ? " (" + line.variant.name + ")" : "";
+          const item = line ? line.product.name + choice : "Sản phẩm";
+          const soldOut = result.code === "OUT_OF_STOCK";
+          setReview(soldOut ? item + " · Hết hàng" : result.code === "INSUFFICIENT_STOCK"
+            ? "Vui lòng điều chỉnh số lượng " + (line ? "của " + item : "trong giỏ hàng") + "."
+            : "Giá vừa thay đổi. Vui lòng xem lại giỏ hàng.");
+          refresh(true, soldOut ? line?.variant.id : undefined);
+          return;
+        }
+        if (isOrder && result?.code === "INVENTORY_UNAVAILABLE") {
+          setNotice("GUO chưa thể nhận đơn lúc này. Vui lòng thử lại sau.");
+          refresh(true);
+          return;
+        }
         setNotice(typeof result?.error === "string" ? result.error : "GUO chưa nhận được yêu cầu. Vui lòng thử lại.");
         return;
       }
@@ -261,6 +302,9 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
           ...line, quantity: line.quantity - (submitted.get(line.variant.id) ?? 0),
         }));
         saveCart(remaining.filter(line => line.quantity > 0));
+        setReview("");
+        setDraft(null);
+        refresh();
       }
       attempt.current = null;
       setReceipt({ kind: screen, reference: result.reference });
@@ -276,19 +320,28 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
   }
 
   const count = lines.reduce((total, line) => total + line.quantity, 0);
-  const subtotal = lines.reduce((total, line) => total + line.variant.price * line.quantity, 0);
+  const subtotal = lines.reduce((total, line) =>
+    total + (inStock(line.variant) ? line.variant.price * line.quantity : 0), 0);
   const order = screen === "order";
   const formVisible = order || screen === "consultation";
+  const warning = screen === "consultation" ? notice : unavailable
+    ? "Vui lòng xóa sản phẩm hết hàng khỏi giỏ trước khi đặt hàng." : review || notice;
+  const mustReview = order && (unavailable || !!review) && !posting;
   const heading = { cart: "Giỏ hàng", order: "Thông tin đặt hàng", consultation: "Tư vấn sản phẩm" };
   const displayEmpty = !lines.length && screen !== "consultation" && !posting;
 
+  function draftValue(field: string) {
+    return order ? String(draft?.get(field) ?? "") : "";
+  }
+
   function goBack() {
+    if (formRef.current) setDraft(new FormData(formRef.current));
     setNotice("");
     setScreen("cart");
   }
 
   return (
-    <CartContext.Provider value={{ count, openCart: () => setScreen("cart"), add }}>
+    <CartContext.Provider value={{ count, openCart, add }}>
       {children}
       {screen && (
         <dialog
@@ -328,7 +381,7 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
               <div className={styles.message}>
                 <span className={styles.emblem}><ShoppingBag size={30} /></span>
                 <strong>Giỏ hàng đang trống</strong>
-                {notice && <p role="alert">{notice}</p>}
+                {warning && <p role="alert">{warning}</p>}
                 <a href="#san-pham" className={styles.primary} onClick={close}>Khám phá sản phẩm <ArrowRight size={18} /></a>
               </div>
             ) : (
@@ -349,13 +402,14 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
                           {lines.map(({ product, variant, quantity }) => (
                             <div className={styles.row} key={variant.id}>
                               <span>{product.name} {product.variants.length > 1 && (" · " + variant.name)} × {quantity}</span>
-                              <b>{vnd.format(variant.price * quantity)}</b>
+                              <b>{inStock(variant) ? vnd.format(variant.price * quantity) : stockLabel(variant)}</b>
                             </div>
                           ))}
                         </details>
                       )}
                       <form
                         id="guo-request"
+                        ref={formRef}
                         noValidate
                         onSubmit={submit}
                         onInput={event => {
@@ -366,22 +420,23 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
                         <fieldset className={styles.form} disabled={posting}>
                           {!order && <p>Để lại thông tin để GUO liên hệ và cùng bạn chọn sản phẩm phù hợp.</p>}
                           <label>Họ và tên
-                            <input name="name" autoComplete="name" required maxLength={100} />
+                            <input name="name" autoComplete="name" required maxLength={100} defaultValue={draftValue("name")} />
                           </label>
                           <label>Số điện thoại
-                            <input name="phone" type="tel" autoComplete="tel" required maxLength={25} />
+                            <input name="phone" type="tel" autoComplete="tel" required maxLength={25} defaultValue={draftValue("phone")} />
                           </label>
                           {order && (
                             <label>Địa chỉ giao hàng
                               <textarea name="address" rows={2} autoComplete="street-address" required maxLength={400}
+                                defaultValue={draftValue("address")}
                                 placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
                             </label>
                           )}
                           <label>Email <span>(tuỳ chọn)</span>
-                            <input type="email" name="email" autoComplete="email" maxLength={254} />
+                            <input type="email" name="email" autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
                           </label>
                           <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>
-                            <textarea name="message" rows={order ? 2 : 3} maxLength={2000} defaultValue={order ? "" : note} />
+                            <textarea name="message" rows={order ? 2 : 3} maxLength={2000} defaultValue={order ? draftValue("message") : note} />
                           </label>
                         </fieldset>
                       </form>
@@ -402,17 +457,21 @@ export function CartProvider({ children, catalogue }: { children: ReactNode; cat
                   ) : (
                     <p>GUO sẽ liên hệ xác nhận đơn hàng và phí giao hàng. Bạn chưa cần thanh toán.</p>
                   )}
-                  {notice && <p className={styles.alert} role="alert">{notice}</p>}
-                  {formVisible ? (
+                  {warning && <p className={styles.alert} role="alert">{warning}</p>}
+                  {mustReview ? (
+                    <button type="button" className={styles.primary} onClick={goBack}>Xem lại giỏ hàng</button>
+                  ) : formVisible ? (
                     <button className={styles.primary} type="submit" form="guo-request" disabled={posting}>
                       {posting ? <><LoaderCircle size={18} className={styles.spin} /> Đang gửi…</>
                         : order ? "Gửi yêu cầu đặt hàng" : "Gửi yêu cầu tư vấn"}
                     </button>
                   ) : (
                     <>
-                      <button type="button" className={styles.primary} onClick={() => {
+                      <button type="button" className={styles.primary} disabled={unavailable} onClick={() => {
                         setNotice("");
+                        setReview("");
                         setScreen("order");
+                        refresh();
                         trackCheckout(lines);
                       }}>Tiếp tục đặt hàng <ArrowRight size={18} /></button>
                       <button type="button" className={styles.secondary} onClick={close}>Tiếp tục mua sắm</button>
@@ -433,6 +492,7 @@ function BasketItem({ line, change }: {
   change: (product: Product, variant: Variant, delta: number) => void;
 }) {
   const { product, variant, quantity } = line;
+  const available = inStock(variant);
   const label = product.variants.length > 1 ? product.name + " " + variant.name : product.name;
   return (
     <li className={styles.item}>
@@ -456,12 +516,12 @@ function BasketItem({ line, change }: {
         <div className={styles.controls}>
           <div className={styles.stepper}>
             <button type="button" onClick={() => change(product, variant, -1)}
-              aria-label={"Giảm số lượng " + label} disabled={quantity <= 1}><Minus size={14} /></button>
+              aria-label={"Giảm số lượng " + label} disabled={!available || quantity <= 1}><Minus size={14} /></button>
             <span aria-live="polite">{quantity}</span>
             <button type="button" onClick={() => change(product, variant, 1)}
-              aria-label={"Tăng số lượng " + label} disabled={quantity >= maxQuantity}><Plus size={14} /></button>
+              aria-label={"Tăng số lượng " + label} disabled={!available || quantity >= maxQuantity}><Plus size={14} /></button>
           </div>
-          <strong>{vnd.format(variant.price * quantity)}</strong>
+          <strong>{available ? vnd.format(variant.price * quantity) : stockLabel(variant)}</strong>
         </div>
       </div>
     </li>

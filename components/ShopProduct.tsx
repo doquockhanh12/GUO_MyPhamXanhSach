@@ -8,7 +8,7 @@ import {
   type InterestTopic, type PriorityTopic
 } from "@/lib/analytics";
 import type { Product, Variant } from "@/lib/types";
-import { categories, chooseVariant, consult, currency, detailsHash, discount, useCatalogue } from "./ShopCatalog";
+import { categories, chooseVariant, consult, currency, detailsHash, discount, inStock, stockLabel, useCatalogue } from "./ShopCatalog";
 import { ProductGallery } from "./ProductGallery";
 
 const ingredients: Record<string, string> = {
@@ -109,7 +109,7 @@ function displayImage(product: Product, variant: Variant) {
 
 export function ProductCard({ product, variant, ...favorites }: ProductProps) {
   const { add } = useCart();
-  const available = variant.status === "Còn hàng";
+  const available = inStock(variant);
   const simple = product.variants.length === 1 && available;
   const priceDrop = discount(variant);
   const href = detailsHash(product, variant);
@@ -121,7 +121,7 @@ export function ProductCard({ product, variant, ...favorites }: ProductProps) {
         <div className="shop-card-art" data-item={product.id}>
           <Image src={displayImage(product, variant)} alt="" quality={90} width={360} height={360}
             sizes="(max-width: 760px) 46vw, (max-width: 950px) 31vw, (max-width: 1505px) 23vw, 316px" />
-          {!available && <small>{variant.status}</small>}
+          <small className={available ? "is-available" : undefined}>{stockLabel(variant)}</small>
         </div>
         <div className="shop-card-copy">
           <span>{product.category}</span>
@@ -183,7 +183,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
   const [quantity, setQuantity] = useState(1);
   const [photo, setPhoto] = useState(() => displayImage(product, initial));
   const category = categories.find(c => c.name === product.category);
-  const available = variant.status === "Còn hàng";
+  const available = inStock(variant);
   const savings = discount(variant);
   const viewed = useRef(false);
 
@@ -221,7 +221,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
           <div className="shop-prices" aria-live="polite">
             <strong>{currency.format(variant.price)}</strong>
             {savings > 0 && <del>{currency.format(variant.originalPrice!)}</del>}
-            <span className={available ? "is-available" : ""}>{variant.status}</span>
+            <span className={available ? "is-available" : ""}>{stockLabel(variant)}</span>
           </div>
           {product.variants.length > 1 && <fieldset className="shop-options">
             <legend>Lựa chọn</legend>
@@ -229,7 +229,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
               key={v.id}
               aria-pressed={variant.id === v.id}
               onClick={() => select(v)}
-            >{v.name}{v.status !== "Còn hàng" && " · " + v.status}</button>)}
+            >{v.name}{!inStock(v) && " · " + stockLabel(v)}</button>)}
           </fieldset>}
           <div className="shop-buy-actions">
             {available ? (

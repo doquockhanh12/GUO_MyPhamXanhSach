@@ -38,8 +38,17 @@ export const priceRanges = [
   { label: "Từ 500.000 ₫", min: 500000, max: Infinity, topic: "range_from_500k" },
 ] as const;
 
+export function inStock(variant: Pick<Variant, "status">) {
+  return variant.status === "Còn hàng";
+}
+
+// Older saved catalogues can contain unresolved statuses. Never allow those to be ordered.
+export function stockLabel(variant: Pick<Variant, "status">): "Còn hàng" | "Hết hàng" {
+  return inStock(variant) ? "Còn hàng" : "Hết hàng";
+}
+
 export function chooseVariant(variants: Variant[]) {
-  const available = variants.filter(v => v.status === "Còn hàng");
+  const available = variants.filter(inStock);
   return (available.length ? available : variants).reduce((best, v) =>
     v.price < best.price ? v : best
   );

@@ -255,6 +255,9 @@
 
 .footer .alert {
   color: #973939;
+  overflow-wrap: anywhere;
+  max-height: 15dvh;
+  overflow: auto;
 }
 
 .panel .primary {

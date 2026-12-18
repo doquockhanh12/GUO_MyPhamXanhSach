@@ -63,6 +63,10 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 .shop-header-inner nav button .lucide-leaf, .shop-mobile-menu .lucide-leaf { color: var(--guo-teal); }
 .shop-actions { gap: 7px; margin-right: -7px; }
 .shop-actions svg { width: 23px; height: 23px; }
+.shop-actions .shop-account-trigger {
+  width: auto; padding-inline: 10px; gap: 6px; border-radius: 8px;
+  font-size: 14px; font-weight: 500;
+}
 .shop-count {
   position: absolute; top: 1px; right: -2px; height: 19px; min-width: 19px; padding: 0 4px;
   display: grid; place-items: center; border-radius: 25px; font-size: 11px; font-weight: 500;
@@ -140,9 +144,10 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 .shop-card-art img { width: 100%; height: 100%; object-fit: contain; transition: scale .4s; }
 .shop-card-link:hover .shop-card-art img { scale: 1.045; }
 .shop-card-art small {
-  position: absolute; bottom: 12px; left: 12px; background: #fffc; border-radius: 20px;
-  color: var(--guo-muted); padding: 4px 10px; font-size: 12px;
+  position: absolute; z-index: 1; bottom: 12px; left: 12px; border-radius: 20px;
+  background: #f6eff3f5; color: var(--guo-plum); padding: 4px 10px; font-size: 12px; font-weight: 500;
 }
+.shop-card-art small.is-available { background: #e8f5eff5; color: #206348; }
 /* Keep the label unobstructed and tint only the edges of featured cards. */
 .shop-card-art[data-item="19555"] { --wash: #fae4e5; }
 .shop-card-art[data-item="42129"] { --wash: #f8ecd4; }
@@ -208,6 +213,20 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 .shop-search-results a:hover { color: var(--guo-plum); }
 .shop-search-results small { display: block; font-size: 13px; font-weight: 500; color: var(--guo-plum); }
 .shop-dialog p { color: var(--guo-muted); font-size: 14px; line-height: 1.75; }
+.shop-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
+.shop-dialog .shop-account-actions a {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 8px; min-height: 48px; padding: 11px; font-weight: 500;
+}
+.shop-account-actions .shop-register { border: 1px solid var(--guo-plum); color: var(--guo-plum); }
+.shop-account-actions .shop-register:hover { background: #f6eef3; }
+.shop-account .shop-portal-link {
+  display: flex; align-items: center; gap: 12px; padding-block: 14px;
+  border-top: 1px solid var(--guo-line); font-size: 14px;
+}
+.shop-portal-link svg { color: var(--guo-plum); }
+.shop-portal-link svg:last-child { margin-left: auto; }
+.shop-portal-link:hover { color: var(--guo-plum); text-decoration: underline; text-underline-offset: 4px; }
 .shop-leaves dl { margin: 8px 0 20px; }
 .shop-leaves dl > div { justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--guo-line); }
 .shop-leaves dt { gap: 7px; color: var(--guo-teal); font-weight: 500; }
@@ -326,6 +345,8 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 @media (max-width: 950px) {
   :root { --guo-header: 70px; }
   .shop-header-inner nav { display: none; }
+  .shop-actions .shop-account-trigger { width: 42px; border-radius: 50%; padding: 0; }
+  .shop-account-trigger span { display: none; }
   .guo-shop .shop-menu-trigger { display: flex; margin-left: -9px; }
   .shop-header-inner .guo-logo { position: absolute; left: 50%; transform: translateX(-50%); }
   .guo-logo span { font-size: 34px; }
@@ -386,11 +407,15 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 @media (max-width: 520px) {
   .shop-actions { gap: 0; }
   .shop-actions svg { width: 21px; height: 21px; }
+  .shop-actions .shop-search-trigger { position: absolute; left: calc(4.5% + 34px); }
   .shop-actions .shop-favorites { display: none; }
+  .shop-account-actions { gap: 8px; }
+  .shop-dialog .shop-account-actions a { font-size: 14px; gap: 5px; padding-inline: 7px; }
   .shop-count { top: 0; right: -1px; min-width: 17px; height: 17px; font-size: 10px; }
   .shop-hero-text > p:last-of-type { font-size: 13px; }
   .shop-collection h2, .shop-related h2 { font-size: 25px; }
   .shop-card-art { border-radius: 10px; }
+  .shop-card-art small { bottom: 7px; left: 7px; font-size: 11px; padding: 2px 7px; }
   .shop-card .shop-heart { top: 6px; right: 6px; width: 31px; height: 31px; }
   .shop-card .shop-heart svg, .shop-card-action svg { width: 16px; height: 16px; }
   .shop-card-copy { padding-top: 10px; }

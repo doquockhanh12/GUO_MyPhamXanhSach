@@ -59,12 +59,12 @@ function FilterSelect({ price = false, options, value, update }: {
   );
 }
 
-export default function Shop({ catalogue }: { catalogue: Product[] }) {
+export default function Shop({ catalogue, portalOrigin }: { catalogue: Product[]; portalOrigin: string }) {
   const catalog = useMemo(() => prepareCatalogue(catalogue), [catalogue]);
-  return <CatalogueContext.Provider value={catalog}><Storefront /></CatalogueContext.Provider>;
+  return <CatalogueContext.Provider value={catalog}><Storefront portalOrigin={portalOrigin} /></CatalogueContext.Provider>;
 }
 
-function Storefront() {
+function Storefront({ portalOrigin }: { portalOrigin: string }) {
   const { byId, products } = useCatalogue();
   const [hash, setHash] = useState("");
   const [liked, setLiked] = useState<string[]>([]);
@@ -136,7 +136,7 @@ function Storefront() {
 
   return (
     <div className="guo-shop" id="trang-chu">
-      <ShopHeader onSearch={term => {
+      <ShopHeader portalOrigin={portalOrigin} onSearch={term => {
         setQuery(term);
         browse(term ? "tim-kiem" : "san-pham");
       }} onBrowse={browse} hasFavorites={liked.length > 0} />

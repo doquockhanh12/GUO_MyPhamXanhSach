@@ -3,7 +3,7 @@ export type Variant = {
   name: string;
   price: number;
   originalPrice: number | null;
-  status: 'Còn hàng' | 'Hết hàng' | 'Cần kiểm tra';
+  status: 'Còn hàng' | 'Hết hàng';
   image: string;
 };
 

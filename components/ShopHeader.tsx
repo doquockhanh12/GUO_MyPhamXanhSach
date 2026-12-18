@@ -1,17 +1,45 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, ChevronDown, Heart, Leaf, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Heart, KeyRound, Leaf, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCart } from "@/components/Cart";
 import { trackSelect } from "@/lib/analytics";
 import { categories, chooseVariant, consult, currency, detailsHash, matches, useCatalogue } from "./ShopCatalog";
 
-type Popup = "search" | "menu" | "leaves";
+type Popup = "search" | "menu" | "leaves" | "account";
+
+const popupTitles: Record<Popup, string> = {
+  search: "Tìm kiếm", menu: "Khám phá GUO", leaves: "Tích Lá cùng GUO", account: "Tài khoản GUO",
+};
 
 type Props = {
+  portalOrigin: string;
   hasFavorites: boolean;
   onSearch: (query: string) => void;
   onBrowse: (key: string) => void;
 };
+
+function Account({ portalOrigin }: Pick<Props, "portalOrigin">) {
+  const external = { target: "_blank", rel: "noopener noreferrer" };
+  return (
+    <div className="shop-account">
+      <p>Các liên kết mở cổng khách hàng GUO trong thẻ mới. Bạn nhập mật khẩu trực tiếp trên Odoo.</p>
+      <div className="shop-account-actions">
+        <a className="guo-primary" href={portalOrigin + "/web/login?redirect=%2Fmy%2Fhome"} {...external}>
+          Đăng nhập <ArrowUpRight size={18} />
+        </a>
+        <a className="shop-register" href={portalOrigin + "/web/signup?redirect=%2Fmy%2Fhome"} {...external}>
+          Đăng ký <ArrowUpRight size={18} />
+        </a>
+      </div>
+      <a className="shop-portal-link" href={portalOrigin + "/my/home"} {...external}>
+        <UserRound size={19} /> Cổng khách hàng <ArrowUpRight size={17} />
+      </a>
+      <a className="shop-portal-link" href={portalOrigin + "/web/reset_password"} {...external}>
+        <KeyRound size={19} /> Quên mật khẩu? <ArrowUpRight size={17} />
+      </a>
+    </div>
+  );
+}
 
 function Logo() {
   return (
@@ -86,7 +114,7 @@ function ShopSearch({ onSearch, close }: Pick<Props, "onSearch"> & { close: () =
   );
 }
 
-export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
+export function ShopHeader({ hasFavorites, onSearch, onBrowse, portalOrigin }: Props) {
   const { count, openCart } = useCart();
   const [popup, setPopup] = useState<Popup | null>(null);
   const [dropdown, setDropdown] = useState(false);
@@ -96,8 +124,10 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
   useEffect(() => {
     const el = dialog.current;
     if (popup && el) {
-      el.showModal();
+      if (!el.open) el.showModal();
+      el.scrollTop = 0;
       if (popup === "search") el.querySelector("input")?.focus();
+      if (popup === "account") el.querySelector("a")?.focus();
     }
   }, [popup]);
 
@@ -133,7 +163,7 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
       </button>
     ));
   }
-  const title = popup === "leaves" ? "Tích Lá cùng GUO" : popup === "search" ? "Tìm kiếm" : "Khám phá GUO";
+  const title = popup && popupTitles[popup];
 
   return (
     <header className="shop-header">
@@ -153,9 +183,13 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
           <button onClick={() => consult()}>Tư vấn</button>
         </nav>
         <div className="shop-actions">
-          <button className="guo-icon" aria-label="Tìm kiếm" onClick={() => setPopup("search")}><Search /></button>
+          <button className="guo-icon shop-search-trigger" aria-label="Tìm kiếm" onClick={() => setPopup("search")}><Search /></button>
           <button className="guo-icon shop-favorites" aria-label="Sản phẩm yêu thích" onClick={() => browse("yeu-thich")}>
             <Heart fill={hasFavorites ? "currentColor" : "none"} />
+          </button>
+          <button className="guo-icon shop-account-trigger" aria-label="Tài khoản" aria-haspopup="dialog"
+            aria-expanded={popup === "account"} onClick={() => setPopup("account")}>
+            <UserRound /><span>Tài khoản</span>
           </button>
           <button className="guo-icon" aria-label={"Giỏ hàng, " + count + " sản phẩm"} onClick={openCart}>
             <ShoppingBag /><span className="shop-count">{count}</span>
@@ -176,8 +210,10 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
           </div>
           {popup === "search" && <ShopSearch onSearch={onSearch} close={close} />}
           {popup === "leaves" && <Leaves />}
+          {popup === "account" && <Account portalOrigin={portalOrigin} />}
           {popup === "menu" && (
             <div className="shop-mobile-menu">
+              <button onClick={() => setPopup("account")}><UserRound size={17} /> Tài khoản</button>
               {categoryButtons()}
               <button onClick={() => browse("yeu-thich")}><Heart size={17} /> Sản phẩm yêu thích</button>
               <button onClick={() => setPopup("leaves")}><Leaf size={17} /> Tích Lá</button>

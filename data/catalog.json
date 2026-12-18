@@ -98,7 +98,7 @@
         "name": "Một quy cách",
         "price": 380000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-41091.webp"
       }
     ]
@@ -253,7 +253,7 @@
         "name": "10 ml",
         "price": 180000,
         "originalPrice": 180000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-41951.webp"
       },
       {
@@ -261,7 +261,7 @@
         "name": "30 ml",
         "price": 440000,
         "originalPrice": 440000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-42011.webp"
       }
     ]
@@ -323,7 +323,7 @@
         "name": "Một quy cách",
         "price": 290000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-40971.webp"
       }
     ]
@@ -365,7 +365,7 @@
         "name": "Một quy cách",
         "price": 370000,
         "originalPrice": 420000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-40515.jpg"
       }
     ]
@@ -386,7 +386,7 @@
         "name": "Một quy cách",
         "price": 320000,
         "originalPrice": 320000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-38464.webp"
       }
     ]
@@ -464,7 +464,7 @@
         "name": "50 g",
         "price": 120000,
         "originalPrice": 120000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-41985.webp"
       },
       {
@@ -501,7 +501,7 @@
         "name": "50 g",
         "price": 185000,
         "originalPrice": 195000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-43613.jpg"
       },
       {
@@ -717,7 +717,7 @@
         "name": "#HK01 · Retro Nón Lá",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30505.jpg"
       },
       {
@@ -725,7 +725,7 @@
         "name": "#HK02 · Dusty Pink Áo Dài",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30503.jpg"
       },
       {
@@ -733,7 +733,7 @@
         "name": "#HK03 · Dotori Tơ Lụa",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30492.jpg"
       },
       {
@@ -741,7 +741,7 @@
         "name": "#HK04 · Hold Live Liên Hoa",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30493.jpg"
       },
       {
@@ -749,7 +749,7 @@
         "name": "#HK05 · Sivanna Trúc Lịch",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30494.jpg"
       },
       {
@@ -757,7 +757,7 @@
         "name": "#HK06 · Wanna Try Cam Đào",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30781.jpg"
       },
       {
@@ -765,7 +765,7 @@
         "name": "#HK08 · Vedette Đỏ Cherry",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30779.jpg"
       },
       {
@@ -773,7 +773,7 @@
         "name": "#HK66 · Chili Đỏ Gạch",
         "price": 190000,
         "originalPrice": 240000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30780.jpg"
       }
     ]
@@ -802,7 +802,7 @@
         "name": "#202 · Aurora · Đỏ cam",
         "price": 245000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28852.jpg"
       },
       {
@@ -810,7 +810,7 @@
         "name": "#204 · Red Tango · Đỏ vang",
         "price": 245000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28854.jpg"
       },
       {
@@ -842,7 +842,7 @@
         "name": "#229 · Valencio · Cam đất",
         "price": 245000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28851.jpg"
       },
       {
@@ -850,7 +850,7 @@
         "name": "#316 · Dolly Pink · Đỏ ruby",
         "price": 245000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28853.jpg"
       },
       {
@@ -858,7 +858,7 @@
         "name": "#505 · La Vie en Rose · Hồng ngọc",
         "price": 245000,
         "originalPrice": 290000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28850.jpg"
       }
     ]
@@ -878,7 +878,7 @@
         "name": "#038 · Không màu",
         "price": 95000,
         "originalPrice": 140000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28826.jpg"
       },
       {
@@ -886,7 +886,7 @@
         "name": "#068 · Glam Berry · Đỏ berry",
         "price": 180000,
         "originalPrice": 220000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-27233.jpg"
       },
       {
@@ -902,7 +902,7 @@
         "name": "#088 · Fall In Love · Hồng baby",
         "price": 180000,
         "originalPrice": 220000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-31190.jpg"
       }
     ]
@@ -923,7 +923,7 @@
         "name": "Một quy cách",
         "price": 100000,
         "originalPrice": 140000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-25400.jpg"
       }
     ]
@@ -1536,7 +1536,7 @@
         "name": "Son dưỡng #038 · Không màu",
         "price": 630000,
         "originalPrice": 750000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28826.jpg"
       },
       {
@@ -1544,7 +1544,7 @@
         "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
         "price": 720000,
         "originalPrice": 830000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-27233.jpg"
       },
       {
@@ -1552,7 +1552,7 @@
         "name": "Son dưỡng #078 · Day Set · Đỏ cam",
         "price": 720000,
         "originalPrice": 830000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-27234.jpg"
       },
       {
@@ -1560,7 +1560,7 @@
         "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
         "price": 720000,
         "originalPrice": 830000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-31190.jpg"
       }
     ]
@@ -1668,7 +1668,7 @@
         "name": "Son thỏi #202 · Aurora · Đỏ cam",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29002.jpg"
       },
       {
@@ -1676,7 +1676,7 @@
         "name": "Son thỏi #204 · Red Tango · Đỏ vang",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29004.jpg"
       },
       {
@@ -1684,7 +1684,7 @@
         "name": "Son thỏi #212 · Little Newbie · Hồng đất",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29005.jpg"
       },
       {
@@ -1692,7 +1692,7 @@
         "name": "Son thỏi #229 · Valencio · Cam đất",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29015.jpg"
       },
       {
@@ -1700,7 +1700,7 @@
         "name": "Son thỏi #316 · Dolly Pink · Đỏ ruby",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29003.jpg"
       },
       {
@@ -1708,7 +1708,7 @@
         "name": "Son thỏi #505 · La Vie en Rose · Hồng ngọc",
         "price": 380000,
         "originalPrice": 430000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-29000.jpg"
       }
     ]
@@ -1728,7 +1728,7 @@
         "name": "Son dưỡng #038 · Không màu",
         "price": 210000,
         "originalPrice": 280000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-28826.jpg"
       },
       {
@@ -1736,7 +1736,7 @@
         "name": "Son dưỡng #068 · Glam Berry · Đỏ berry",
         "price": 300000,
         "originalPrice": 360000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-27233.jpg"
       },
       {
@@ -1744,7 +1744,7 @@
         "name": "Son dưỡng #078 · Day Set · Đỏ cam",
         "price": 300000,
         "originalPrice": 360000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-27234.jpg"
       },
       {
@@ -1752,7 +1752,7 @@
         "name": "Son dưỡng #088 · Fall In Love · Hồng baby",
         "price": 300000,
         "originalPrice": 360000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-31190.jpg"
       }
     ]
@@ -1781,7 +1781,7 @@
         "name": "Tặng ủ môi",
         "price": 500000,
         "originalPrice": 580000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-33078.jpg"
       }
     ]
@@ -1801,7 +1801,7 @@
         "name": "Son kem #HK01 · Retro Nón Lá",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30505.jpg"
       },
       {
@@ -1809,7 +1809,7 @@
         "name": "Son kem #HK02 · Dusty Pink Áo Dài",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30503.jpg"
       },
       {
@@ -1817,7 +1817,7 @@
         "name": "Son kem #HK03 · Dotori Tơ Lụa",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30492.jpg"
       },
       {
@@ -1825,7 +1825,7 @@
         "name": "Son kem #HK04 · Hold Live Liên Hoa",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30493.jpg"
       },
       {
@@ -1833,7 +1833,7 @@
         "name": "Son kem #HK05 · Sivanna Trúc Lịch",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30494.jpg"
       },
       {
@@ -1841,7 +1841,7 @@
         "name": "Son kem #HK06 · Wanna Try Cam Đào",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30781.jpg"
       },
       {
@@ -1849,7 +1849,7 @@
         "name": "Son kem #HK08 · Vedette Đỏ Cherry",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30779.jpg"
       },
       {
@@ -1857,7 +1857,7 @@
         "name": "Son kem #HK66 · Chili Đỏ Gạch",
         "price": 300000,
         "originalPrice": 380000,
-        "status": "Cần kiểm tra",
+        "status": "Hết hàng",
         "image": "/products/guo-30780.jpg"
       }
     ]

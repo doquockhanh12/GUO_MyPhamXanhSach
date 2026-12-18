@@ -1,11 +1,13 @@
 import {createHash} from 'node:crypto';
-import {getCatalog} from '@/lib/odoo-prices';
+import catalog from '@/data/catalog.json';
+import {getCheckoutSnapshot} from '@/lib/odoo-prices';
 import {submitLead, type Delivery, type Lead} from '@/lib/odoo';
 
 export const runtime = 'nodejs';
 
 const prices = new Intl.NumberFormat('vi-VN', {style: 'currency', currency: 'VND'});
 const maxBytes = 32 * 1024;
+const productCodes = new Map(catalog.map(p => [p.id, new Set(p.variants.map(v => v.id))]));
 const phonePattern = /^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/;
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,37 +24,28 @@ function text(value: unknown, limit: number, multiline = false) {
   return clean;
 }
 
-async function describeOrder(lines: unknown[]) {
-  const products = new Map((await getCatalog()).map(product => [product.id, product]));
+function validateLines(lines: unknown[]) {
   const seen = new Set<string>();
-  let total = 0;
-  const items: string[] = [];
-  for (const line of lines) {
-    if (!line || typeof line !== 'object' || !('productId' in line) || !('variantId' in line) || !('quantity' in line)) {
+  return lines.map(line => {
+    if (!line || typeof line !== 'object' || !('productId' in line) || !('variantId' in line) ||
+        !('quantity' in line) || !('price' in line)) {
       throw new InvalidInput('Thông tin giỏ hàng không hợp lệ.');
     }
-    const product = products.get(text(line.productId, 64));
-    const variant = product?.variants.find(item => item.id === line.variantId);
-    if (!product || !variant || variant.status !== 'Còn hàng') {
-      throw new InvalidInput('Có sản phẩm chưa sẵn sàng để đặt. Vui lòng kiểm tra giỏ hàng.');
+    const productId = text(line.productId, 64);
+    const variantId = text(line.variantId, 64);
+    const {quantity, price} = line;
+    if (!productCodes.get(productId)?.has(variantId) || typeof price !== 'number' || !Number.isSafeInteger(price) || price <= 0) {
+      throw new InvalidInput('Thông tin giỏ hàng không hợp lệ.');
     }
-    if (!('price' in line) || line.price !== variant.price) {
-      throw new InvalidInput('Giá sản phẩm đã thay đổi. Vui lòng tải lại trang và kiểm tra giỏ hàng.');
-    }
-    const quantity = line.quantity;
-    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 99 || seen.has(variant.id)) {
+    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 99 || seen.has(variantId)) {
       throw new InvalidInput('Mỗi quy cách chỉ được đặt một dòng, từ 1 đến 99 sản phẩm.');
     }
-    seen.add(variant.id);
-    const subtotal = quantity * variant.price;
-    total += subtotal;
-    items.push(`[${variant.id}] ${product.name} · ${variant.name} · ${quantity} × ${prices.format(variant.price)} = ${prices.format(subtotal)}`);
-  }
-  items.push(`Tạm tính chưa gồm phí giao hàng: ${prices.format(total)}`);
-  return items;
+    seen.add(variantId);
+    return {productId, variantId, quantity, price};
+  });
 }
 
-async function parseRequest(body: Record<string, unknown>) {
+function parseRequest(body: Record<string, unknown>) {
   const {kind, lines} = body;
   const requestId = text(body.requestId, 36).toLowerCase();
   if (!uuidPattern.test(requestId) || (kind !== 'order' && kind !== 'consultation')) {
@@ -72,7 +65,6 @@ async function parseRequest(body: Record<string, unknown>) {
   const reference = 'GUO-' + requestId.replaceAll('-', '').slice(0, 16).toUpperCase();
   const title = kind === 'order' ? 'Đặt hàng chờ xác nhận' : 'Yêu cầu tư vấn';
   const details = ['Kênh website GUO', 'Mã yêu cầu: ' + reference];
-  if (lines.length) details.push(...await describeOrder(lines));
   if (address) details.push('Địa chỉ giao hàng: ' + address);
   if (message) details.push('Lời nhắn: ' + message);
   const lead: Lead = {
@@ -82,12 +74,43 @@ async function parseRequest(body: Record<string, unknown>) {
     ...(email ? {email_from: email} : {}),
     description: details.join('\n'),
   };
-  return {lead, reference, requestId};
+  return {lead, reference, requestId, lines: validateLines(lines)};
+}
+
+const issues = {
+  INVENTORY_UNAVAILABLE: 'Chưa thể kiểm tra giá và tình trạng sản phẩm. Vui lòng thử lại sau.',
+  OUT_OF_STOCK: 'Sản phẩm đã hết hàng. Vui lòng kiểm tra giỏ hàng.',
+  INSUFFICIENT_STOCK: 'Số lượng yêu cầu vượt quá số lượng có thể đặt. Vui lòng giảm số lượng.',
+  STALE_PRICE: 'Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.',
+};
+type Rejection = {code: keyof typeof issues; variantId: string};
+
+// Validate after idempotency and rate limiting. Neither stock levels nor API
+// credentials leave the server. A CRM request does not reserve inventory.
+async function deliver({lead, requestId, lines}: ReturnType<typeof parseRequest>): Promise<Delivery | Rejection> {
+  if (!lines.length) return submitLead(lead, requestId);
+  const {catalogue, checkStock} = await getCheckoutSnapshot();
+  const products = new Map(catalogue.map(product => [product.id, product]));
+  let total = 0;
+  const items: string[] = [];
+  for (const {productId, variantId, quantity, price} of lines) {
+    const product = products.get(productId);
+    const variant = product?.variants.find(item => item.id === variantId);
+    if (!product || !variant) return {code: 'INVENTORY_UNAVAILABLE', variantId};
+    const code = checkStock(variant, quantity);
+    if (code) return {code, variantId};
+    if (price !== variant.price) return {code: 'STALE_PRICE', variantId};
+    const subtotal = quantity * variant.price;
+    total += subtotal;
+    items.push(`[${variant.id}] ${product.name} · ${variant.name} · ${quantity} × ${prices.format(variant.price)} = ${prices.format(subtotal)}`);
+  }
+  items.push(`Tạm tính chưa gồm phí giao hàng: ${prices.format(total)}`);
+  return submitLead({...lead, description: [lead.description, ...items].join('\n')}, requestId);
 }
 
 // This layer coalesces concurrent calls within one warm Vercel instance.
 // The JSON-2 transport additionally uses an external ID in Odoo across restarts.
-const deliveries = new Map<string, {expires: number; fingerprint: string; result: Promise<Delivery>}>();
+const deliveries = new Map<string, {expires: number; fingerprint: string; result: ReturnType<typeof deliver>}>();
 const attempts = new Map<string, {expires: number; count: number}>();
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -99,8 +122,8 @@ function throttle(request: Request, now: number) {
   return ++bucket.count > 8;
 }
 
-function failure(error: string, status: number) {
-  return Response.json({error}, {status, headers: {'Cache-Control': 'no-store'}});
+function failure(error: string, status: number, issue?: Rejection) {
+  return Response.json({error, ...issue}, {status, headers: {'Cache-Control': 'no-store'}});
 }
 
 export async function POST(request: Request) {
@@ -120,25 +143,29 @@ export async function POST(request: Request) {
   try {
     const payload = await request.text();
     if (Buffer.byteLength(payload) > maxBytes) return failure('Yêu cầu quá dài.', 413);
-    parsed = await parseRequest(JSON.parse(payload));
+    parsed = parseRequest(JSON.parse(payload));
   } catch (error) {
     return failure(error instanceof InvalidInput ? error.message : 'Dữ liệu không hợp lệ.', 400);
   }
-  const {lead, reference, requestId} = parsed;
+  const {reference, requestId} = parsed;
   const now = Date.now();
   for (const [id, entry] of deliveries) if (entry.expires <= now) deliveries.delete(id);
   for (const [key, bucket] of attempts) if (bucket.expires <= now) attempts.delete(key);
-  const fingerprint = hash(JSON.stringify(lead));
+  const fingerprint = hash(JSON.stringify(parsed));
   let delivery = deliveries.get(requestId);
   if (delivery && delivery.fingerprint !== fingerprint) return failure('Mã yêu cầu đã dùng cho nội dung khác.', 409);
   if (!delivery) {
     if (attempts.size >= 4096 || deliveries.size >= 4096 || throttle(request, now)) {
       return failure('Bạn vui lòng thử lại sau ít phút.', 429);
     }
-    delivery = {fingerprint, expires: now + 15 * 60_000, result: submitLead(lead, requestId)};
+    delivery = {fingerprint, expires: now + 15 * 60_000, result: deliver(parsed)};
     deliveries.set(requestId, delivery);
   }
   const outcome = await delivery.result;
+  if (typeof outcome === 'object') {
+    if (deliveries.get(requestId) === delivery) deliveries.delete(requestId);
+    return failure(issues[outcome.code], outcome.code === 'INVENTORY_UNAVAILABLE' ? 503 : 409, outcome);
+  }
   if (outcome === 'unavailable') {
     if (deliveries.get(requestId) === delivery) deliveries.delete(requestId);
     return failure('Hệ thống GUO chưa tiếp nhận được yêu cầu. Vui lòng thử lại sau.', 503);

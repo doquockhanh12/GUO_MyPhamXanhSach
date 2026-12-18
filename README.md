@@ -23,7 +23,7 @@ Mở http://localhost:3000. Sao chép `.env.example` thành `.env.local` nếu c
 ## Từ cửa hàng đến Odoo
 
 - 73 sản phẩm gốc có 164 lựa chọn trong `data/catalog.json`. Mỗi lựa chọn tương ứng một bản ghi `product.template` ở Odoo. Tham chiếu nội bộ `default_code` trùng `variant.id` và `item_id` trên GA4. Ví dụ, Body Oil có mã phân tích GUO-42129, chai 50 ml là 42129-V42386 và chai 150 ml là 42129-V42387.
-- Máy chủ tính lại số tiền, kiểm tra giá đã hiển thị, mã hàng, số lượng và trạng thái. Chỉ những lựa chọn còn hàng mới được đặt. Dữ liệu ban đầu gồm 105 lựa chọn còn hàng, 48 cần kiểm tra và 11 hết hàng.
+- Máy chủ tính lại số tiền và đọc lại giá, tình trạng bán cùng tồn khả dụng trước khi gửi yêu cầu. Chỉ những lựa chọn còn hàng mới được đặt.
 - `POST /api/request` nhận yêu cầu tư vấn hoặc yêu cầu đặt hàng chờ xác nhận. Máy chủ chỉ trả mã GUO khi Odoo xác nhận đã ghi nhận. Từ **CRM → Quy trình**, bỏ bộ lọc **My Opportunities** nếu cần xem cơ hội chưa phân công, rồi tìm theo mã GUO. Đội phụ trách kiểm tra hàng, phí giao và thông tin khách trước khi lập báo giá hoặc đơn bán.
 - Website không thu tiền. Một yêu cầu vào CRM chưa phải doanh thu. Khi không nhận được xác nhận sau khi đã gửi, đối chiếu mã trước khi gửi lại. Chế độ biểu mẫu gộp các lần gửi cùng mã trong 15 phút trên cùng phiên máy chủ. Chế độ JSON-2 dùng ID bên ngoài để nhận diện yêu cầu giữa các phiên.
 
@@ -37,18 +37,25 @@ Chỉ đặt các biến của cửa hàng thật trong môi trường Productio
 | `ODOO_URL` | Địa chỉ gốc HTTPS của cơ sở dữ liệu Odoo, không thêm đường dẫn quản trị |
 | `ODOO_FORM_PATH` | Đường dẫn công khai của trang có biểu mẫu **Tạo cơ hội** cho `crm.lead`. Trang GUO dùng `/tư-vấn` |
 | `ODOO_PRICES_API_KEY` | Tùy chọn. Khóa bí mật chỉ đọc sản phẩm qua JSON-2, vẫn dùng biểu mẫu để nhận yêu cầu |
+| `ODOO_STOCK_MODE` | Mặc định `auto` đọc tồn cho các mã được theo dõi. `required` yêu cầu tồn hợp lệ trước khi nhận yêu cầu đặt hàng. `off` dùng trạng thái của danh mục |
 | `ODOO_DB` | Tên cơ sở dữ liệu khi máy chủ yêu cầu chọn dữ liệu qua tiêu đề X-Odoo-Database |
 | `ODOO_API_KEY` | Tùy chọn. Dùng JSON-2 để nhập cơ hội qua `crm.lead/load`, đồng thời đọc giá nếu không khai báo khóa giá riêng |
 
 Biểu mẫu Odoo dùng các trường `contact_name`, `phone`, `name`, `description` và email tùy chọn `email_from`. Không đổi biểu mẫu sang gửi email. API kiểm tra đúng loại form trước khi ghi.
 
-**Giá và tồn kho.** Khi có quyền API, máy chủ gọi `product.template/search_read` theo mã hàng và lưu kết quả 60 giây. Giá VND, trạng thái lưu trữ và cho phép bán được kiểm tra ở cả trang hiển thị lẫn lúc gửi. Không đọc số lượng kho. Nếu chưa cấp quyền hoặc máy chủ không phản hồi, ứng dụng dùng bảng giá trong mã nguồn. Cần xác nhận lại giá và hàng trong Odoo khi tiếp nhận yêu cầu. Không tự nhập lại tệp dữ liệu dưới mã ngoài khác vì sẽ tạo bản ghi trùng.
+### Giá và tồn kho
 
-### Kiểm tra đồng bộ giá
+Máy chủ đọc giá VND, quyền bán và số lượng khả dụng (`free_qty`) theo tham chiếu nội bộ từ Odoo. Với sản phẩm đã bật **Track Inventory**, số lượng khả dụng từ 1 trở lên hiển thị **Còn hàng**. Mã chưa bật theo dõi tồn dùng tình trạng trong danh mục. Số lượng tồn chi tiết chỉ dùng để kiểm tra giỏ hàng trên máy chủ.
 
-Mỗi máy chủ Vercel dùng lại kết quả đọc Odoo trong 60 giây. Trang đang mở kiểm tra bảng giá mỗi phút và khi người dùng quay lại sau thời gian dài. Khi đồng bộ đầy đủ, trang cập nhật danh sách, quy cách đang chọn và giỏ hàng. Lượt làm mới tự động không tạo sự kiện xem sản phẩm mới.
+Trong **Odoo → Trang web → Thương mại điện tử → Sản phẩm**, chế độ Kanban có nhãn cho mã được theo dõi. **Hết hàng** là dưới 1 đơn vị khả dụng, **Sắp hết hàng** là 1 đến 5 đơn vị nguyên và **Còn hàng** là từ 6 đơn vị. Nhãn được tính khi tải trang qua chế độ xem kế thừa **GUO · Tình trạng tồn kho**.
 
-Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.app/api/prices) để kiểm tra. Trường `checkedAt` ghi thời điểm kiểm tra theo UTC, `synced` đếm mã khớp duy nhất có giá VND hợp lệ, `total` đếm toàn bộ mã. Dữ liệu chỉ chứa các trường dành cho cửa hàng.
+Để bắt đầu theo dõi một mã, mở đúng **Tham chiếu nội bộ**, bật **Track Inventory** và ghi nhận số lượng đã kiểm kê hoặc đã nhập kho có chứng từ. Dùng mã hiện tại khi nhập hàng loạt để tránh tạo bản ghi trùng. Yêu cầu từ cửa hàng được lưu vào CRM để xử lý. Tồn kho thay đổi theo nghiệp vụ trong Odoo, ví dụ khi nhân viên xác nhận đơn bán.
+
+### Kiểm tra đồng bộ
+
+Mỗi máy chủ Vercel dùng lại kết quả đọc Odoo trong 60 giây. Trang đang mở kiểm tra giá và tồn kho mỗi phút, khi người dùng quay lại trang hoặc khi kết nối mạng trở lại. Lượt làm mới cập nhật danh sách, quy cách đang chọn và giỏ hàng.
+
+Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.app/api/prices) để kiểm tra. Trường `checkedAt` ghi thời điểm kiểm tra theo UTC, `synced` đếm mã khớp duy nhất có giá VND hợp lệ và `total` đếm toàn bộ mã. `stockReadable` cho biết Odoo có trả về dữ liệu kho, còn `stockSynced` đếm mã đang theo dõi và có số lượng hợp lệ.
 
 | Giá trị `source` | Ý nghĩa |
 | --- | --- |
@@ -56,7 +63,11 @@ Mở [trạng thái và giá công khai](https://guo-my-pham-xanh-sach.vercel.ap
 | `partial` | Một phần mã bị thiếu, trùng hoặc chưa có giá hợp lệ. Đối chiếu tham chiếu nội bộ trong Odoo |
 | `local` | Dùng bảng giá dự phòng. Nếu `checkedAt` trống, kiểm tra cấu hình. Nếu đã có thời điểm kiểm tra, xem nhật ký Vercel theo cụm `[GUO prices]` |
 
-Khóa chỉ đọc có thời hạn. Trước khi khóa hết hạn, tạo khóa chỉ đọc mới trong **Odoo → Tùy chọn của tôi → Bảo mật**, cập nhật biến bí mật `ODOO_PRICES_API_KEY` cho Production và triển khai lại. Xác minh số mã đồng bộ rồi thu hồi khóa cũ. Không dùng biến có tiền tố `NEXT_PUBLIC_` cho khóa.
+Khi cần thay khóa, tạo khóa mới trong **Odoo → Tùy chọn của tôi → Bảo mật**, cập nhật biến bí mật `ODOO_PRICES_API_KEY` cho Production và triển khai lại. Xác minh số mã đồng bộ rồi thu hồi khóa cũ.
+
+### Tài khoản khách hàng
+
+Mục **Tài khoản** mở trang đăng ký, đăng nhập, khôi phục mật khẩu và cổng khách hàng trên Odoo. Odoo quản lý mật khẩu, phiên đăng nhập và hồ sơ. Báo giá đã gửi hoặc đơn bán đã xác nhận xuất hiện trong cổng khi nhân viên gắn đúng khách hàng trên Odoo.
 
 ## Đọc hành vi trong Google Analytics
 
