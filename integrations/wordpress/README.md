@@ -7,7 +7,7 @@ Prototype dùng cho báo cáo môn học, không phải cửa hàng GUO chính t
 - Website Vercel hiện có và API /api/prices giữ nguyên.
 - WooCommerce: tài khoản khách, giỏ hàng, checkout COD giả lập, danh mục theo snapshot SKU/giá của Vercel–Odoo.
 - Odoo: Contacts, Sales, GUO Customer Care (Studio). WordPress gửi JSON-2 bằng API key chỉ lưu ở cấu hình máy chủ, không commit key.
-- Bộ phận sales: ID 1 trên database demo. Plugin v0.1.1 xác minh model và các field trước khi dùng.
+- Bộ phận sales: ID 1 trên database demo. Plugin v0.1.2 xác minh model và các field trước khi dùng.
 
 ## Cài và cấu hình
 
@@ -28,6 +28,7 @@ Prototype dùng cho báo cáo môn học, không phải cửa hàng GUO chính t
 - JSON-2: thành công với team #1, product #199, model đủ trường.
 - Tài khoản đăng ký mới phía WooCommerce xuất hiện trong Odoo Contacts.
 - Checkout COD giả lập 825.000₫, đơn Woo #180, Odoo báo giá S00001 (WC-180), khớp SKU và tổng tiền.
+- Bản 0.1.2 sửa lỗi hiển thị thông báo khi lưu opt-in/đổi Lá/gửi tư vấn; cần kiểm tra lại thao tác sau cập nhật.
 - Chưa xác nhận giao hàng; chưa kiểm thử hoàn chỉnh tích Lá, cấp voucher sau giao, webhook form A7. Các kết quả đó không được trình bày là đã chạy nếu chưa kiểm chứng.
 
 Nhánh riêng để bảo toàn main và website Vercel đã triển khai. Không merge nếu chưa xác nhận.
