@@ -17,4 +17,4 @@ source = env['utm.source'].search([('name', '=', 'Website WordPress')], limit=1)
 if not team or not source:
     raise UserError('GUO: thieu sales team hoac source')
 if not env['crm.lead'].search([('name', '=', title)], limit=1):
-    env['crm.lead'].create({'name': title, 'contact_name': contact, 'email_from': email, 'phone': phone, 'description': description, 'partner_id': partner.id, 'team_id': team.id, 'source_id': source.id, 'type': 'lead'})
+    env['crm.lead'].create({'name': title, 'contact_name': contact, 'email_from': email, 'phone': phone, 'description': description, 'partner_id': partner.id, 'team_id': team.id, 'user_id': team.user_id.id or False, 'source_id': source.id, 'type': 'lead'})
