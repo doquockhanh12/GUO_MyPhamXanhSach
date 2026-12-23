@@ -6,6 +6,10 @@ export type Lead = {
   phone: string;
   email_from?: string;
   description: string;
+  x_guo_ship_to?: string;
+  x_guo_buyer_name?: string;
+  x_guo_buyer_email?: string;
+  x_guo_items?: string;
 };
 
 // A POST whose response was lost may have reached the CRM. Never replay

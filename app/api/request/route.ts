@@ -74,6 +74,11 @@ function parseRequest(body: Record<string, unknown>) {
     ...(email ? {email_from: email} : {}),
     description: details.join('\n'),
   };
+  if (kind === 'order') {
+    lead.x_guo_ship_to = address;
+    lead.x_guo_buyer_name = contact;
+    if (email) lead.x_guo_buyer_email = email;
+  }
   return {lead, reference, requestId, lines: validateLines(lines)};
 }
 
@@ -105,7 +110,9 @@ async function deliver({lead, requestId, lines}: ReturnType<typeof parseRequest>
     items.push(`[${variant.id}] ${product.name} · ${variant.name} · ${quantity} × ${prices.format(variant.price)} = ${prices.format(subtotal)}`);
   }
   items.push(`Tạm tính chưa gồm phí giao hàng: ${prices.format(total)}`);
-  return submitLead({...lead, description: [lead.description, ...items].join('\n')}, requestId);
+  // These are validated catalog values. Never parse customer-supplied notes as lines.
+  const x_guo_items = lines.map(row => [row.variantId, row.quantity, row.price].join('|')).join('\n');
+  return submitLead({...lead, x_guo_items, description: [lead.description, ...items].join('\n')}, requestId);
 }
 
 // This layer coalesces concurrent calls within one warm Vercel instance.

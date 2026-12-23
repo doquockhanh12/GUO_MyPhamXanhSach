@@ -432,8 +432,9 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                                 placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
                             </label>
                           )}
-                          <label>Email <span>(tuỳ chọn)</span>
+                          <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>(tuỳ chọn)</span>
                             <input type="email" name="email" autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
+                            {order && <small>GUO sẽ gửi thư đến địa chỉ này khi nhân viên xác nhận đơn.</small>}
                           </label>
                           <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>
                             <textarea name="message" rows={order ? 2 : 3} maxLength={2000} defaultValue={order ? draftValue("message") : note} />
