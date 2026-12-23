@@ -29,6 +29,15 @@ Prototype dùng cho báo cáo môn học, không phải cửa hàng GUO chính t
 - Tài khoản đăng ký mới phía WooCommerce xuất hiện trong Odoo Contacts.
 - Checkout COD giả lập 825.000₫, đơn Woo #180, Odoo báo giá S00001 (WC-180), khớp SKU và tổng tiền.
 - Bản 0.1.2 sửa lỗi hiển thị thông báo khi lưu opt-in/đổi Lá/gửi tư vấn; cần kiểm tra lại thao tác sau cập nhật.
-- Chưa xác nhận giao hàng; chưa kiểm thử hoàn chỉnh tích Lá, cấp voucher sau giao, webhook form A7. Các kết quả đó không được trình bày là đã chạy nếu chưa kiểm chứng.
+- Đã xác nhận Odoo WH/OUT/00001 cho WC-180 (825.000₫) ngày 23/12: tích 2 Lá, dự kiến mua lại 22/01/2027 do chu kỳ giả định 30 ngày.
+- Mốc giả lập 18/01/2027: phát voucher 20.000đ, một lần, đơn từ 250.000đ; WooCommerce Coupons có một mã đúng, Odoo ghi Issued. Coupon có hạn thực tế 7 ngày từ khi hệ thống phát hành, không phải 7 ngày từ mốc giả lập.
+- Chạy lại WC-180: không cộng Lá hoặc phát voucher trùng. Dashboard khách hiển thị số Lá, ngày dự đoán, mã voucher.
+- Thử áp voucher trên giỏ 1.345.000đ: tổng giảm còn 1.325.000đ, gỡ mã để giữ voucher demo chưa sử dụng.
+- Webhook A7: đã tạo trang Tư vấn chăm sóc da GUO dùng shortcode [guo_consult]. Sau khi lưu đúng mã Execute Code, form báo thành công và Odoo CRM Lead có bản ghi GUO-WP với nguồn Website WordPress, đúng khách và nội dung; 2 lần gọi trước khi sửa action được ghi log nhưng không tạo lead.
+- Đơn bổ sung WC-186 (1.345.000đ) đồng bộ S00002, chờ xác minh giao hàng do hộp thoại SMS của kho; chưa tính thêm Lá / đổi 5 Lá tại thời điểm ghi nhận.
 
 Nhánh riêng để bảo toàn main và website Vercel đã triển khai. Không merge nếu chưa xác nhận.
+
+## Webhook A7
+
+Cấu hình Studio trên model crm.lead: tên GUO A7 – WordPress Consultation Webhook (DEMO), trigger On webhook, target record và action theo file odoo-webhook-action.py. Bật Leads trong CRM Settings để xem danh sách. Dùng form đã đăng nhập email example.com; URL webhook lưu trong cấu hình máy chủ, tuyệt đối không commit. Hồ sơ neo GUO-WEBHOOK-ANCHOR-DEMO chỉ là dữ liệu kỹ thuật thử nghiệm, không phải lead thương mại. Chuyên viên của lead mới hiện là Public user do webhook; có thể phân công thủ công trong luồng chăm sóc. Khi chuyển WordPress phải backup mới có các ID đơn đã kiểm thử và cấu hình lại bí mật. Kiểm tra hạn voucher thật trước buổi báo cáo.
