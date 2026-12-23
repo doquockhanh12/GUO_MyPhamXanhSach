@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GUO CRM Bridge (EC213)
  * Description: Demo tích hợp WooCommerce với Odoo Education JSON-2, sổ Lá và nhắc mua lại.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  * Author: GUO EC213 - Prototype
@@ -196,7 +196,10 @@ final class GUO_CRM_Bridge {
         return $rows;
     }
     public static function balance($partner) {
-        $n=0; foreach(self::events($partner) as $r) if(in_array($r[self::fields()['type']],array('Earn','Redeem'),true)) $n+=(int)$r[self::fields()['points']];
+        return self::balance_from_events(self::events($partner));
+    }
+    private static function balance_from_events($events) {
+        $n=0; foreach($events as $r) if(in_array($r[self::fields()['type']],array('Earn','Redeem'),true)) $n+=(int)$r[self::fields()['points']];
         return $n;
     }
     public static function delivery($sale_id) {
@@ -328,6 +331,8 @@ final class GUO_CRM_Bridge {
     public static function form() {
         if(!is_user_logged_in())return '<p>Vui lòng đăng nhập tài khoản khách hàng để gửi tư vấn.</p>';
         $u=wp_get_current_user();
+        try { self::demo_email($u->user_email); }
+        catch(RuntimeException $e) { return '<p>Vui lòng dùng tài khoản khách hàng demo thuộc miền example.com để gửi tư vấn.</p>'; }
         ob_start();
         ?><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <?php wp_nonce_field('guo_consult'); ?>
@@ -371,6 +376,11 @@ final class GUO_CRM_Bridge {
     public static function dashboard() {
         if(!is_user_logged_in()||!self::cfg()['key'])return;
         $u=wp_get_current_user();
+        try { $email=self::demo_email($u->user_email); }
+        catch(RuntimeException $e) {
+            echo '<p>Để xem Lá và voucher, hãy đăng nhập bằng tài khoản khách hàng demo thuộc miền example.com.</p>';
+            return;
+        }
         echo '<section style="margin:2em 0;padding:1.2em;border:1px solid #9ab49c;border-radius:12px"><h2>GUO | Chăm sóc khách hàng</h2>';
         $notice=get_transient('guo_notice_'.$u->ID);
         if(is_array($notice)&&isset($notice['message'])) {
@@ -378,18 +388,32 @@ final class GUO_CRM_Bridge {
             delete_transient('guo_notice_'.$u->ID);
         }
         try{
-            self::demo_email($u->user_email);$p=self::partner($u->user_email,'','',false);
+            $p=self::partner($email,'','',false);
             if(!$p){echo '<p>Chưa kết nối hồ sơ Odoo. Hồ sơ được tạo khi đăng ký hoặc mua hàng.</p>'; }
             else{
-                $bal=self::balance($p);echo '<p><strong>'.esc_html($bal).' Lá</strong> / 5 Lá để đổi voucher.</p>';
-                foreach(self::events($p) as $r){
+                $events=self::events($p);
+                $bal=self::balance_from_events($events);
+                $has_unused_reward=false;
+                echo '<p><strong>'.esc_html($bal).' Lá</strong> / 5 Lá để đổi voucher.</p>';
+                foreach($events as $r){
                     if($r[self::fields()['type']]==='Refill'&&$r[self::fields()['due']])echo '<p>'.esc_html($r[self::fields()['sku']]).' — dự kiến mua lại: '.esc_html($r[self::fields()['due']]).'</p>';
                     if($r[self::fields()['status']]==='Issued'&&$r[self::fields()['coupon']]) {
-                        $c=new WC_Coupon($r[self::fields()['coupon']]);$exp=$c->get_date_expires();$active=$c->get_id()&&$c->get_usage_count()<1&&(!$exp||$exp->getTimestamp()>=time());
-                        if($active)echo '<p>Voucher <strong>'.esc_html($c->get_code()).'</strong> — '.esc_html(number_format_i18n($c->get_amount())).' đ; đơn tối thiểu '.esc_html(number_format_i18n($c->get_minimum_amount())).' đ.</p>';
+                        $c=new WC_Coupon($r[self::fields()['coupon']]);
+                        if(!$c->get_id() || $c->get_status()!=='publish')continue;
+                        $exp=$c->get_date_expires();
+                        if($c->get_usage_count()>=1 || ($exp && $exp->getTimestamp()<time()))continue;
+                        if(!in_array($email,array_map('strtolower',$c->get_email_restrictions()),true))continue;
+                        $reward=$r[self::fields()['type']]==='Redeem';
+                        $has_unused_reward=$has_unused_reward||$reward;
+                        $title=$reward?'Đổi Lá':'Nhắc mua lại';
+                        echo '<p><strong>'.esc_html($title).' · '.esc_html(number_format_i18n($c->get_amount())).' đ</strong>';
+                        echo '<br>Đơn từ '.esc_html(number_format_i18n($c->get_minimum_amount())).' đ';
+                        if($exp)echo ' · Hạn '.esc_html(wp_date('d/m/Y H:i',$exp->getTimestamp(),new DateTimeZone('Asia/Ho_Chi_Minh'))).' (giờ Việt Nam)';
+                        echo '<br>Mã <code>'.esc_html($c->get_code()).'</code> · Dùng một lần với email của tài khoản này.</p>';
                     }
                 }
-                if($bal>=5){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';wp_nonce_field('guo_redeem');echo '<input type="hidden" name="action" value="guo_redeem"><button type="submit">Đổi 5 Lá</button></form>';}
+                if($has_unused_reward)echo '<p>Hãy dùng voucher đổi Lá hiện có trước khi đổi tiếp.</p>';
+                if($bal>=5 && !$has_unused_reward){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';wp_nonce_field('guo_redeem');echo '<input type="hidden" name="action" value="guo_redeem"><button type="submit">Đổi 5 Lá</button></form>';}
             }
             $opt=(bool)get_user_meta($u->ID,'_guo_refill_optin',true);
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';wp_nonce_field('guo_optin');
