@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GUO CRM Bridge (EC213)
  * Description: Demo tích hợp WooCommerce với Odoo Education JSON-2, sổ Lá và nhắc mua lại.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  * Author: GUO EC213 - Prototype
@@ -317,6 +317,14 @@ final class GUO_CRM_Bridge {
         self::put_event($name,array('coupon'=>$code,'status'=>'Issued'));
         self::log($name.' | hoàn tất đổi 5 Lá.');
     }
+    public static function customer_notice($message,$type='success') {
+        // admin-post.php does not always load Woo's frontend notice/session helpers.
+        set_transient('guo_notice_'.get_current_user_id(),array('message'=>$message,'type'=>$type),300);
+    }
+    public static function account_url() {
+        $url=get_permalink((int)get_option('woocommerce_myaccount_page_id'));
+        return $url?:home_url('/');
+    }
     public static function form() {
         if(!is_user_logged_in())return '<p>Vui lòng đăng nhập tài khoản khách hàng để gửi tư vấn.</p>';
         $u=wp_get_current_user();
@@ -356,14 +364,19 @@ final class GUO_CRM_Bridge {
                 return self::create('crm.lead',$v);
             });
             self::log('Tư vấn → Odoo lead #'.$lead.(self::cfg()['webhook']?' (webhook)':' (JSON-2 trực tiếp)'));
-            wc_add_notice('Đã ghi nhận yêu cầu tư vấn.','success');
-        } catch(Throwable $e){self::log('Form: '.$e->getMessage());wc_add_notice('Chưa gửi thành công. Liên hệ quản trị để kiểm tra.','error');}
-        wp_safe_redirect(wc_get_page_permalink('myaccount'));exit;
+            self::customer_notice('Đã ghi nhận yêu cầu tư vấn.','success');
+        } catch(Throwable $e){self::log('Form: '.$e->getMessage());self::customer_notice('Chưa gửi thành công. Liên hệ quản trị để kiểm tra.','error');}
+        wp_safe_redirect(self::account_url());exit;
     }
     public static function dashboard() {
         if(!is_user_logged_in()||!self::cfg()['key'])return;
         $u=wp_get_current_user();
         echo '<section style="margin:2em 0;padding:1.2em;border:1px solid #9ab49c;border-radius:12px"><h2>GUO | Chăm sóc khách hàng</h2>';
+        $notice=get_transient('guo_notice_'.$u->ID);
+        if(is_array($notice)&&isset($notice['message'])) {
+            echo '<p role="status">'.esc_html($notice['message']).'</p>';
+            delete_transient('guo_notice_'.$u->ID);
+        }
         try{
             self::demo_email($u->user_email);$p=self::partner($u->user_email,'','',false);
             if(!$p){echo '<p>Chưa kết nối hồ sơ Odoo. Hồ sơ được tạo khi đăng ký hoặc mua hàng.</p>'; }
@@ -390,10 +403,10 @@ final class GUO_CRM_Bridge {
         check_admin_referer($act);
         try{
             $uid=get_current_user_id();self::demo_email(wp_get_current_user()->user_email);
-            if($act==='guo_optin'){update_user_meta($uid,'_guo_refill_optin',isset($_POST['optin'])?1:0);wc_add_notice('Đã lưu lựa chọn.','success');}
-            else{self::locked(function()use($uid){self::redeem($uid);});wc_add_notice('Đã xử lý đổi Lá. Xem voucher bên dưới.','success');}
-        }catch(Throwable $e){wc_add_notice(esc_html($e->getMessage()),'error');self::log('Tài khoản: '.$e->getMessage());}
-        wp_safe_redirect(wc_get_page_permalink('myaccount'));exit;
+            if($act==='guo_optin'){update_user_meta($uid,'_guo_refill_optin',isset($_POST['optin'])?1:0);self::customer_notice('Đã lưu lựa chọn.','success');}
+            else{self::locked(function()use($uid){self::redeem($uid);});self::customer_notice('Đã xử lý đổi Lá. Xem voucher bên dưới.','success');}
+        }catch(Throwable $e){self::customer_notice(esc_html($e->getMessage()),'error');self::log('Tài khoản: '.$e->getMessage());}
+        wp_safe_redirect(self::account_url());exit;
     }
     public static function menu(){add_submenu_page('woocommerce','GUO CRM Bridge','GUO CRM Bridge','manage_woocommerce','guo-crm-bridge',array(__CLASS__,'admin'));}
     public static function admin() {
