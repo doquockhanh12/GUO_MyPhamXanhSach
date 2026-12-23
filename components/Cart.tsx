@@ -248,14 +248,14 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     if (!/^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/.test(phone)) {
       return invalid("phone", "Nhập số điện thoại Việt Nam bắt đầu bằng 0 hoặc +84.");
     }
-    if (isOrder && !email) return invalid("email", "Nhập email để nhận xác nhận đơn hàng.");
-    if (email && !validCustomerEmail(email)) {
+    if (!email) return invalid("email", isOrder ? "Nhập email để nhận xác nhận đơn hàng." : "Nhập email để GUO liên hệ tư vấn.");
+    if (!validCustomerEmail(email)) {
       return invalid("email", "Kiểm tra lại địa chỉ email của bạn.");
     }
     if (isOrder && address.length < 6) return invalid("address", "Nhập địa chỉ giao hàng đầy đủ.");
     const payload = {
       kind: screen, name, phone,
-      email: email || undefined,
+      email,
       address: isOrder ? address : undefined,
       message: message || undefined,
       lines: isOrder ? lines.map(line => ({ ...toStoredLine(line), price: line.variant.price })) : [],
@@ -434,8 +434,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                                 placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
                             </label>
                           )}
-                          <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>{order ? "(bắt buộc)" : "(tuỳ chọn)"}</span>
-                            <input type="email" name="email" required={order} autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
+                          <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>(bắt buộc)</span>
+                            <input type="email" name="email" required autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
                             {order && <small>GUO sẽ gửi thư đến địa chỉ này khi nhân viên xác nhận đơn.</small>}
                           </label>
                           <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>

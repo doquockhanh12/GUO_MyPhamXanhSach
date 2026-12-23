@@ -66,9 +66,11 @@ const check = async (data, code, headers) => {
 const p = catalog[0],v = p.variants[0];
 const line={productId:p.id,variantId:v.id,quantity:2,price:v.price};
 const order={kind:'order', requestId:randomUUID(), name:'Demo', phone:'090 0000 000', email:'example@example.invalid', address:'Demo showroom', message:'<b>Hỗ trợ</b>', lines:[line]};
-const consult = () => ({kind:'consultation', requestId:randomUUID(), name:'Demo', phone:'+84 90 0000 000', lines:[]});
+const consult = () => ({kind:'consultation', requestId:randomUUID(), name:'Demo', phone:'+84 90 0000 000', email:'consult@example.invalid', lines:[]});
 for (const email of [undefined,null,'', '  ', 'a..b@domain.test','a@.test','a@domain.', 'a@domain..vn','a@-domain.vn','a@example.vn,b@demo.test']) {
   await check({...order,requestId:randomUUID(),email},400);
+  const rejection = await check({...consult(),email},400);
+  assert.match(rejection.error,/email/i);
 }
 assert.equal(posts.length,0);
 await check(consult(),503);
@@ -124,7 +126,7 @@ assert.equal(posts.length,1);
 html=page;
 await check(retry,200);
 assert.match(posts.at(-1)[1].body.get('name'),/tư vấn/);
-assert.equal(posts.at(-1)[1].body.has('email_from'),false);
+assert.equal(posts.at(-1)[1].body.get('email_from'),retry.email);
 assert.equal(posts.at(-1)[1].body.has('x_guo_items'),false);
 redirect='/t%C6%B0-v%E1%BA%A5n';
 await check(consult(),200);
@@ -165,6 +167,11 @@ assert.equal(context.mode,'update');
 assert.equal(context.noupdate,true);
 assert.equal(data[0][fields.indexOf('x_guo_items')],[v.id,2,v.price].join('|'));
 assert.equal(data[0][fields.indexOf('x_guo_buyer_email')],order.email);
+const signedConsult = consult();
+await check(signedConsult,200);
+const consultationImport = JSON.parse(posts.at(-1)[1].body);
+assert.equal(consultationImport.data[0][consultationImport.fields.indexOf('email_from')],signedConsult.email);
+assert.equal(consultationImport.fields.includes('x_guo_items'),false);
 assert.equal(reads,1);
 const originalNow=Date.now;
 let now=Date.now();

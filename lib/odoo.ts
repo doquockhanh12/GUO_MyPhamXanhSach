@@ -4,7 +4,7 @@ export type Lead = {
   name: string;
   contact_name: string;
   phone: string;
-  email_from?: string;
+  email_from: string;
   description: string;
   x_guo_ship_to?: string;
   x_guo_buyer_name?: string;

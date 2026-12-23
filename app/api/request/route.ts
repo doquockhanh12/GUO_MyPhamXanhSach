@@ -56,8 +56,8 @@ function parseRequest(body: Record<string, unknown>) {
   const email = text(body.email, 254);
   const address = text(body.address, 400, true);
   const message = text(body.message, 2000, true);
-  if (kind === 'order' && !email) throw new InvalidInput('Nhập email để nhận xác nhận đơn hàng.');
-  if (contact.length < 2 || !phonePattern.test(phone) || (email && !validCustomerEmail(email))) {
+  if (!email) throw new InvalidInput(kind === 'order' ? 'Nhập email để nhận xác nhận đơn hàng.' : 'Nhập email để GUO liên hệ tư vấn.');
+  if (contact.length < 2 || !phonePattern.test(phone) || !validCustomerEmail(email)) {
     throw new InvalidInput('Vui lòng kiểm tra họ tên, số điện thoại và email.');
   }
   if (!Array.isArray(lines) || lines.length > 50 || (kind === 'order' && (!lines.length || address.length < 6))) {
@@ -72,7 +72,7 @@ function parseRequest(body: Record<string, unknown>) {
     name: `[${reference}] ${title}`,
     contact_name: contact,
     phone: phone.replace(/^0/, '+84'),
-    ...(email ? {email_from: email} : {}),
+    email_from: email,
     description: details.join('\n'),
   };
   if (kind === 'order') {
