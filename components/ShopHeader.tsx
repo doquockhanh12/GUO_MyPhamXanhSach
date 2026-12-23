@@ -50,20 +50,34 @@ function Logo() {
   );
 }
 
+type LeafPolicy = {unit: number; minimum: number; days: number; rewards: [number, number][]};
+
 function Leaves() {
+  const [policy, setPolicy] = useState<LeafPolicy | null | undefined>(undefined);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/prices?view=leaves", {cache: "no-store", signal: controller.signal})
+      .then(async res => res.ok ? (await res.json()).policy : null)
+      .then(value => { if (!controller.signal.aborted) setPolicy(value || null); })
+      .catch(() => { if (!controller.signal.aborted) setPolicy(null); });
+    return () => controller.abort();
+  }, []);
+  if (policy === undefined) return <p role="status">Đang tải mức tích và đổi Lá…</p>;
+  if (!policy) return <p role="status">Chưa tải được quy định Tích Lá. Vui lòng mở lại mục này sau.</p>;
   return (
     <div className="shop-leaves">
-      <p>Mỗi 300.000 ₫ mua trực tiếp tại GUO trong giao dịch đủ điều kiện tương ứng với một Lá.</p>
-      <h3>Đổi Lá lấy phiếu mua hàng</h3>
+      <p>Khi giao đủ hàng, mỗi {currency.format(policy.unit)} trọn vẹn sau giảm giá được 1 Lá. Tính riêng từng đơn trên website GUO.</p>
+      <h3>Đổi Lá lấy voucher</h3>
       <dl>
-        {[[5, 100000], [10, 300000], [20, 500000], [30, 1000000]].map(([points, amount]) => (
+        {policy.rewards.map(([points, amount]) => (
           <div key={points}>
             <dt><Leaf size={16} />{points} Lá</dt>
             <dd>{currency.format(amount)}</dd>
           </div>
         ))}
       </dl>
-      <p>Thời gian tích lũy là 36 tháng. GUO xét hạng vào tháng 1 và tháng 6. Đơn qua đại lý hoặc sàn thương mại điện tử không được tích Lá.</p>
+      <p>Liên hệ GUO để đổi Lá. Báo nhân viên trước khi xác nhận đơn để dùng voucher. Mỗi voucher dùng một lần trong {policy.days} ngày kể cả ngày cấp{policy.minimum > 0 ? ", cho đơn từ " + currency.format(policy.minimum) : ""}. Tổng đơn phải lớn hơn giá trị voucher.</p>
+      <p>GUO xét hạng vào tháng 1 và tháng 6 theo lịch sử Lá trong 36 tháng.</p>
     </div>
   );
 }

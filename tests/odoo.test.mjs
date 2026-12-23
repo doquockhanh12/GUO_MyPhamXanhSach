@@ -440,3 +440,33 @@ const limited = {'x-real-ip':'192.0.2.251'};
 for(let i=0;i<8;i++) await check(consult(),200,limited);
 await check(consult(),429,limited);
 console.log('Mock transport, pricing and validation checks passed. Requests:',ip,' GETs:',getter,' POSTs:',posts.length,' price reads:',reads);
+
+const readPolicy = () => getPrices(new Request(origin + '/api/prices?view=leaves'));
+const policyRow = {x_guo_leaf_unit:300000, x_guo_leaf_min:300000, x_guo_leaf_days:7,
+  x_guo_cost_1:5,x_guo_cost_2:10,x_guo_cost_3:20,x_guo_cost_4:30,
+  x_guo_value_1:100000,x_guo_value_2:300000,x_guo_value_3:500000,x_guo_value_4:1000000,
+  email:'private@example.com',id:1};
+process.env.ODOO_URL = 'https://erp.example';
+process.env.ODOO_PRICES_API_KEY='example-only';
+let policyRows=[policyRow];
+globalThis.fetch=async (url,opts)=>{
+  assert.equal(url.pathname,'/json/2/res.company/search_read');
+  const args=JSON.parse(opts.body);
+  assert.equal(args.fields.length,11);
+  assert.ok(args.fields.every(k=>k.startsWith('x_guo_')));
+  return Response.json(policyRows);
+};
+const rulesRes=await readPolicy();
+assert.equal(rulesRes.headers.get('cache-control'),'no-store');
+assert.deepEqual(await rulesRes.json(),{policy:{unit:300000,minimum:300000,days:7,
+  rewards:[[5,100000],[10,300000],[20,500000],[30,1000000]]}});
+policyRow.x_guo_leaf_unit=210000;
+assert.equal((await (await readPolicy()).json()).policy.unit,210000);
+for(const rows of [[],[policyRow,policyRow],[{...policyRow,x_guo_cost_1:10}],
+    [{...policyRow,x_guo_leaf_days:0}],[{...policyRow,x_guo_leaf_unit:0}],[{...policyRow,x_guo_value_3:'500000'}]]){
+  policyRows=rows;
+  assert.equal((await readPolicy()).status,503);
+}
+globalThis.fetch=async()=>new Response('private error',{status:403});
+assert.deepEqual(await (await readPolicy()).json(),{policy:null});
+console.log('Leaf policy synchronization and validation checks passed.');
