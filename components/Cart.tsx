@@ -1,3 +1,4 @@
+import {validCustomerEmail} from "@/lib/customer-email";
 import Image from "next/image";
 import {
   createContext,
@@ -247,7 +248,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     if (!/^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/.test(phone)) {
       return invalid("phone", "Nhập số điện thoại Việt Nam bắt đầu bằng 0 hoặc +84.");
     }
-    if (email && !/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/.test(email)) {
+    if (isOrder && !email) return invalid("email", "Nhập email để nhận xác nhận đơn hàng.");
+    if (email && !validCustomerEmail(email)) {
       return invalid("email", "Kiểm tra lại địa chỉ email của bạn.");
     }
     if (isOrder && address.length < 6) return invalid("address", "Nhập địa chỉ giao hàng đầy đủ.");
@@ -432,8 +434,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                                 placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
                             </label>
                           )}
-                          <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>(tuỳ chọn)</span>
-                            <input type="email" name="email" autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
+                          <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>{order ? "(bắt buộc)" : "(tuỳ chọn)"}</span>
+                            <input type="email" name="email" required={order} autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
                             {order && <small>GUO sẽ gửi thư đến địa chỉ này khi nhân viên xác nhận đơn.</small>}
                           </label>
                           <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>

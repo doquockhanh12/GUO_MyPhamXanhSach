@@ -67,6 +67,10 @@ const p = catalog[0],v = p.variants[0];
 const line={productId:p.id,variantId:v.id,quantity:2,price:v.price};
 const order={kind:'order', requestId:randomUUID(), name:'Demo', phone:'090 0000 000', email:'example@example.invalid', address:'Demo showroom', message:'<b>Hỗ trợ</b>', lines:[line]};
 const consult = () => ({kind:'consultation', requestId:randomUUID(), name:'Demo', phone:'+84 90 0000 000', lines:[]});
+for (const email of [undefined,null,'', '  ', 'a..b@domain.test','a@.test','a@domain.', 'a@domain..vn','a@-domain.vn','a@example.vn,b@demo.test']) {
+  await check({...order,requestId:randomUUID(),email},400);
+}
+assert.equal(posts.length,0);
 await check(consult(),503);
 assert.equal(getter,0);
 process.env.ODOO_URL="https://crm.example";

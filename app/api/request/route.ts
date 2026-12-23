@@ -1,3 +1,4 @@
+import {validCustomerEmail} from '@/lib/customer-email';
 import {createHash} from 'node:crypto';
 import catalog from '@/data/catalog.json';
 import {getCheckoutSnapshot} from '@/lib/odoo-prices';
@@ -9,7 +10,6 @@ const prices = new Intl.NumberFormat('vi-VN', {style: 'currency', currency: 'VND
 const maxBytes = 32 * 1024;
 const productCodes = new Map(catalog.map(p => [p.id, new Set(p.variants.map(v => v.id))]));
 const phonePattern = /^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/;
-const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 class InvalidInput extends Error {}
@@ -56,7 +56,8 @@ function parseRequest(body: Record<string, unknown>) {
   const email = text(body.email, 254);
   const address = text(body.address, 400, true);
   const message = text(body.message, 2000, true);
-  if (contact.length < 2 || !phonePattern.test(phone) || (email && !emailPattern.test(email))) {
+  if (kind === 'order' && !email) throw new InvalidInput('Nhập email để nhận xác nhận đơn hàng.');
+  if (contact.length < 2 || !phonePattern.test(phone) || (email && !validCustomerEmail(email))) {
     throw new InvalidInput('Vui lòng kiểm tra họ tên, số điện thoại và email.');
   }
   if (!Array.isArray(lines) || lines.length > 50 || (kind === 'order' && (!lines.length || address.length < 6))) {
@@ -77,7 +78,7 @@ function parseRequest(body: Record<string, unknown>) {
   if (kind === 'order') {
     lead.x_guo_ship_to = address;
     lead.x_guo_buyer_name = contact;
-    if (email) lead.x_guo_buyer_email = email;
+    lead.x_guo_buyer_email = email;
   }
   return {lead, reference, requestId, lines: validateLines(lines)};
 }
