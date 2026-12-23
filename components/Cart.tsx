@@ -421,14 +421,14 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                       >
                         <fieldset className={styles.form} disabled={posting}>
                           {!order && <p>Để lại thông tin để GUO liên hệ và cùng bạn chọn sản phẩm phù hợp.</p>}
-                          <label>Họ và tên
+                          <label>Họ và tên <span>(bắt buộc)</span>
                             <input name="name" autoComplete="name" required maxLength={100} defaultValue={draftValue("name")} />
                           </label>
-                          <label>Số điện thoại
+                          <label>Số điện thoại <span>(bắt buộc)</span>
                             <input name="phone" type="tel" autoComplete="tel" required maxLength={25} defaultValue={draftValue("phone")} />
                           </label>
                           {order && (
-                            <label>Địa chỉ giao hàng
+                            <label>Địa chỉ giao hàng <span>(bắt buộc)</span>
                               <textarea name="address" rows={2} autoComplete="street-address" required maxLength={400}
                                 defaultValue={draftValue("address")}
                                 placeholder="Số nhà, đường, phường hoặc xã, tỉnh hoặc thành phố" />
