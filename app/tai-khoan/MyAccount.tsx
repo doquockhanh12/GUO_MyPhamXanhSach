@@ -1,0 +1,162 @@
+"use client";
+import {useState,useEffect,type FormEvent} from "react";
+import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,Leaf,LogOut,Package,Ticket,UserRound} from "lucide-react";
+import {customerRequest,listenSession,notifySession} from "@/components/Customer";
+import type {Profile,Purchases} from "@/lib/customer";
+import s from "./account.module.css";
+
+type FormMode="login"|"register"|"reset-send"|"reset";
+const labels={"login":"Đăng nhập","register":"Đăng ký","reset-send":"Gửi mã xác minh","reset":"Lưu mật khẩu mới"};
+const cash=new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND"});
+const date=(v:string)=>v&&!Number.isNaN(Date.parse(v))?new Date(v).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}):"";
+function Password({repeat=false,login=false}:{repeat?:boolean;login?:boolean}){
+  const [show,toggle]=useState(false);
+  return <div className={s.field}>
+    <label htmlFor={repeat?"again":"password"}>{repeat?"Nhập lại mật khẩu":"Mật khẩu"}</label>
+    <div className={s.pass}>
+      <input id={repeat?"again":"password"} name={repeat?"again":"password"} required type={show?"text":"password"} autoComplete={login?"current-password":"new-password"} placeholder={login?"Mật khẩu GUO":"Tối thiểu 10 ký tự"} minLength={10} maxLength={128}/>
+      <button type="button" aria-label={show?"Ẩn mật khẩu":"Hiện mật khẩu"} onClick={()=>toggle(!show)}>{show?<EyeOff size={19}/>:<Eye size={19}/>}</button>
+    </div>
+  </div>
+}
+function Code(){
+  return <label>Mã xác minh<input name="code" required pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" inputMode="numeric" placeholder="8 chữ số trong email"/></label>;
+}
+function History({history,tab}:{history:Purchases,tab:string}){
+  const orders=tab==="orders", list=history.events.filter(e=>e.type===(tab==="leaves"?"Earn":"Redeem"));
+  return <>
+    <h2>{orders?"Đơn hàng của tôi":tab==="leaves"?"Lịch sử tích Lá":"Lịch sử đổi voucher"}</h2>
+    {orders?(history.orders.length?history.orders.map(o=><div className={s.row} key={o.ref}>
+      <div><b>{o.ref}</b><small>{date(o.date)} · {o.status}</small></div><b>{cash.format(o.total)}</b>
+    </div>):<p>Chưa có đơn hàng.</p>):(list.length?list.map((e,i)=><div className={s.row} key={i}>
+      <div><b>{e.type==="Earn"?"Tích Lá":e.code||"Đổi voucher"}</b><small>{date(e.date)}{e.type==="Redeem"?e.status==="Used"?" · Đã dùng":e.status==="Expired"?" · Hết hạn":"":""}</small></div>
+      <b>{e.points>0?"+":""}{e.points} Lá</b>
+    </div>):<p>Không có dữ liệu.</p>)}
+  </>;
+}
+export default function MyAccount(){
+  const [profile,set]=useState<Profile|null>();
+  const [tab,choose]=useState("details");
+  const [mode,change]=useState<FormMode>("login");
+  const [busy,wait]=useState(false),[email,address]=useState("");
+  const [error,fail]=useState(""),[note,info]=useState("");
+  const [sent,sending]=useState(false);
+  const [history,records]=useState<Purchases>(),[issue,show]=useState("");
+  const [retry,again]=useState(0);
+  useEffect(()=>{
+    let alive=true;
+    if(location.hash==="#dang-ky")change("register");
+    if(location.hash==="#quen-mat-khau")change("reset-send");
+    void customerRequest().then(r=>{if(alive){set(r.profile??null);fail(r.error||"");}});
+    const stop=listenSession(()=>location.reload());
+    return ()=>{alive=false;stop();};
+  },[]);
+  useEffect(()=>{
+    records(undefined);show("");
+    if(!profile?.verified)return;
+    let alive=true;
+    void customerRequest(undefined,true).then(r=>{if(alive){records(r.history);show(r.error||"");}});
+    return ()=>{alive=false;};
+  },[profile?.verified,profile?.email,retry]);
+  function switchMode(next:FormMode){
+    if(busy)return;
+    change(next);info("");fail("");
+    window.history.replaceState(null,"","/tai-khoan"+(next==="register"?"#dang-ky":next==="reset-send"?"#quen-mat-khau":""));
+  }
+  async function act(action:string,values:Record<string,string>={}){
+    if(busy)return;
+    info("");fail("");wait(true);
+    const result=await customerRequest({action,...values,email:profile?.email||values.email||email});
+    wait(false);
+    if(result.error){fail(result.error);return;}
+    if(result.sent){
+      if(action==="reset-send")change("reset");else sending(true);
+      info("Kiểm tra email và thư rác. Mã có hiệu lực 10 phút trên trình duyệt này.");
+      return;
+    }
+    if(result.profile!==undefined){
+      set(result.profile);sending(false);notifySession();
+      if(action==="logout"){
+        choose("details");change("login");address("");records(undefined);info("Bạn đã đăng xuất khỏi GUO.");
+      }else if(action==="edit")info("Đã lưu thông tin nhận hàng.");
+      else {
+        window.history.replaceState(null,"","/tai-khoan");
+        info(action==="register"?"Đã tạo tài khoản GUO.":action==="verify"?"Đã xác minh email.":action==="reset"?"Đã cập nhật mật khẩu.":"");
+      }
+    }
+  }
+  function submit(e:FormEvent<HTMLFormElement>,action:string){
+    e.preventDefault();
+    const values=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>;
+    if((action==="reset"||action==="register")&&values.again!==values.password){fail("Hai mật khẩu chưa khớp.");return;}
+    delete values.again;
+    if(values.email)address(values.email);
+    void act(action,values);
+  }
+  const alert=error?<p role="alert" className={s.alert}>{error}</p>:note?<p role="status" className={s.success}>{note}</p>:null;
+  const reset=mode.startsWith("reset");
+  return <main className={"guo-shop "+s.main}>
+    <header className={s.top}>
+      <a className="guo-logo" href="/"><span>GUO</span><small>Mỹ phẩm xanh sạch</small></a>
+      <a className={s.back} href="/"><ArrowLeft size={17}/>Về cửa hàng</a>
+    </header>
+    {profile===undefined?<p className={s.pending} role="status">Đang tải tài khoản…</p>:!profile?
+    <section className={s.access}>
+      <div className={s.visual} aria-hidden="true"/>
+      <div className={s.entry}>
+        <small className={s.kicker}>TÀI KHOẢN GUO</small>
+        <h1>{reset?"Quên mật khẩu":mode==="login"?"Chào bạn trở lại":"Tạo tài khoản"}</h1>
+        {!reset?<div className={s.tabs}>
+          {(["login","register"] as const).map(t=><button key={t} type="button" aria-pressed={mode===t} onClick={()=>switchMode(t)}>{labels[t]}</button>)}
+        </div>:<p>{mode==="reset"?"Nhập mã và mật khẩu mới.":"Nhập email đã đăng ký với GUO để nhận mã xác minh."}</p>}
+        <form key={mode} onSubmit={e=>submit(e,mode)}>
+          {mode==="register"&&<label>Họ và tên<input name="name" required autoComplete="name" placeholder="Họ và tên của bạn" minLength={2} maxLength={100}/></label>}
+          <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>address(e.target.value)} readOnly={mode==="reset"} placeholder="ban@example.com"/></label>
+          {mode==="reset"&&<Code/>}
+          {mode!=="reset-send"&&<Password login={mode==="login"}/>}
+          {(mode==="register"||mode==="reset")&&<Password repeat/>}
+          {mode==="login"&&<button type="button" className={s.text} onClick={()=>switchMode("reset-send")}>Quên mật khẩu?</button>}
+          {alert}
+          <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":labels[mode]}<ArrowRight size={18}/></button>
+          {mode==="reset"&&<button className={s.text} type="button" onClick={()=>act("reset-send")} disabled={busy}>Gửi lại mã</button>}
+          {reset&&<button type="button" className={s.text} onClick={()=>switchMode("login")}>Quay lại đăng nhập</button>}
+        </form>
+        {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Bạn có thể xác minh email sau khi đăng ký để xem đơn hàng và Lá.</p>}
+      </div>
+    </section>:
+    <section className={s.profile}>
+      <div className={s.intro}>
+        <div><small className={s.kicker}>TÀI KHOẢN GUO</small><h1>Chào {profile.name}</h1></div>
+        <button className={s.text} onClick={()=>act("logout")} disabled={busy}><LogOut size={17}/>Đăng xuất</button>
+      </div>
+      <div className={s.workspace}>
+        <aside>
+          {history&&<div className={s.rewards}><Leaf size={24}/><strong>{history.points} Lá</strong><span>{history.rank}</span></div>}
+          <nav aria-label="Trang cá nhân">
+            {([["details","Thông tin cá nhân",UserRound],["orders","Đơn hàng",Package],["leaves","Tích Lá",Leaf],["vouchers","Voucher",Ticket]] as const).map(([id,label,Icon])=>
+              <button key={id} aria-pressed={tab===id} onClick={()=>{choose(id);fail("");info("");}}><Icon size={19}/>{label}</button>)}
+          </nav>
+        </aside>
+        <div className={s.panel}>
+          {!profile.verified&&<section className={s.verify}>
+            <b>Xác minh email để xem đơn hàng, Lá và voucher</b><p>{profile.email}</p>
+            {sent&&<form onSubmit={e=>submit(e,"verify")}><Code/><button className="guo-primary" type="submit" disabled={busy}>Xác minh</button></form>}
+            <button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>{sent?"Gửi lại mã":"Gửi mã xác minh"}</button>
+          </section>}
+          {alert}
+          {tab==="details"?<>
+            <h2>Thông tin cá nhân</h2>
+            <form onSubmit={e=>submit(e,"edit")}>
+              <label>Họ và tên<input name="name" required autoComplete="name" minLength={2} maxLength={100} defaultValue={profile.name}/></label>
+              <label>Email<input name="email" readOnly value={profile.email}/></label>
+              {profile.verified&&<span className={s.verified}><CheckCircle2 size={16}/>Đã xác minh</span>}
+              <label>Số điện thoại<input name="phone" type="tel" autoComplete="tel" maxLength={25} placeholder="Số điện thoại nhận hàng" defaultValue={profile.phone}/></label>
+              <label>Địa chỉ giao hàng<textarea rows={2} name="address" autoComplete="street-address" minLength={6} maxLength={400} defaultValue={profile.address} placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"/></label>
+              <p className={s.hint}>GUO sẽ điền sẵn thông tin này khi bạn đặt hàng. Bạn có thể đổi người nhận cho từng đơn.</p>
+              <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":"Lưu thay đổi"}</button>
+            </form></>:history?<History history={history} tab={tab}/>:profile.verified?(issue?<><p role="alert">{issue}</p><button className={s.text} onClick={()=>again(n=>n+1)}>Thử lại</button></>:<p>Đang tải dữ liệu…</p>):null}
+        </div>
+      </div>
+    </section>}
+  </main>
+}

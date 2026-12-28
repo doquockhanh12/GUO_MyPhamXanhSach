@@ -1,0 +1,190 @@
+import {createHash,randomBytes,randomInt,scrypt,timingSafeEqual} from 'node:crypto';
+import {validCustomerEmail} from '@/lib/customer-email';
+import {load,save,Conflict,type Account} from '@/lib/customer-store';
+import {purchases,sendCustomerCode} from '@/lib/customer-odoo';
+import type {CustomerResponse,Profile} from '@/lib/customer';
+
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+const sid='__Host-guo_customer', proof='__Host-guo_proof';
+const duration=7*86400;
+const hex=(n=32)=>randomBytes(n).toString('hex');
+const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+const equal=(s:string,d:string)=>s.length===d.length && timingSafeEqual(Buffer.from(s),Buffer.from(d));
+const safe=(v:unknown)=>typeof v==='string'?v.trim():'';
+function passwordHash(password:string,salt:string){
+  return new Promise<string>((resolve,reject)=>{
+    scrypt(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024},(err,key)=>err?reject(err):resolve(key.toString('hex')));
+  });
+}
+function reply(body:CustomerResponse,status=200){
+  return Response.json(body,{status,headers:{'Cache-Control':'private, no-store, max-age=0','Vary':'Cookie','X-Content-Type-Options':'nosniff'}});
+}
+const failure=(msg:string,status=400)=>reply({error:msg},status);
+const busy=()=>failure('Có nhiều yêu cầu cùng lúc. Vui lòng thử lại sau ít phút.',429);
+const locked=()=>failure('Vui lòng đăng nhập lại để tiếp tục.',401);
+const invalid=()=>failure('Email hoặc mật khẩu chưa đúng.',401);
+function cookie(req:Request,name:string){
+  return (req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
+}
+function setCookie(res:Response,name:string,value:string,seconds:number){
+  res.headers.append('Set-Cookie',name+'='+value+'; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age='+seconds);
+  return res;
+}
+function view(a:Account):Profile {
+  const {name,email,phone,address,verified}=a;
+  return {name,email,phone,address,verified};
+}
+async function session(req:Request){
+  const pair=cookie(req,sid);
+  if(!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(pair))return;
+  const [id,token]=pair.split('.');
+  const key='users/'+id;
+  const saved=await load<Account>(key);
+  const stamp=hash(token);
+  if(saved&&hash(saved.data.email)===id&&saved.data.sessions.some(s=>s.until>Date.now()&&equal(s.digest,stamp)))return {...saved,key,stamp};
+}
+async function signIn(a:Account,etag?:string){
+  const token=hex(),id=hash(a.email);
+  a.sessions=[...a.sessions.filter(s=>s.until>Date.now()).slice(-3),{digest:hash(token),until:Date.now()+duration*1000}];
+  a.failures=0;
+  await save('users/'+id,a,etag);
+  return setCookie(reply({profile:view(a)}),sid,id+'.'+token,duration);
+}
+async function rateLimit(req:Request,bucket:string,limit:number){
+  const addr=req.headers.get('x-vercel-forwarded-for')||req.headers.get('x-real-ip')||'local';
+  const key='limits/'+hash(bucket+'|'+addr);
+  const r=await load<{count:number;until:number}>(key);
+  const record=r&&r.data.until>Date.now()?r.data:{count:0,until:Date.now()+15*60000};
+  if(record.count>=limit)return false;
+  record.count++;
+  await save(key,record,r?.etag,true);
+  return true;
+}
+function handleError(e:unknown) {
+  if(e instanceof Conflict)return failure('Tài khoản vừa được cập nhật. Hãy tải lại trang.',409);
+  return failure('Chưa kết nối được dịch vụ tài khoản. Vui lòng thử lại sau.',503);
+}
+export async function GET(req:Request){
+  try{
+    const current=await session(req);
+    if(new URL(req.url).searchParams.get('view')==='history'){
+      if(!current)return locked();
+      if(!current.data.verified)return failure('Vui lòng xác minh email trước khi xem đơn hàng.',403);
+      try{return reply({history:await purchases(view(current.data))});}
+      catch{return failure('Chưa tải được đơn hàng và Lá. Hãy thử lại sau.',503);}
+    }
+    return reply({profile:current?view(current.data):null});
+  }catch(e){return handleError(e);}
+}
+type Input=Record<string,unknown>;
+function details(b:Input){
+  const name=safe(b.name),phone=safe(b.phone).replace(/[ ().-]/g,''),address=safe(b.address);
+  if(name.length<2||name.length>100||/[\x00-\x1f<>]/.test(name)||address.length>400||
+     (address&&address.length<6)||(phone&&!/^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/.test(phone)))return;
+  return {name,phone,address};
+}
+async function post(req:Request){
+  const url=new URL(req.url);
+  const host=req.headers.get('host')||url.host;
+  const protocol=req.headers.get('x-forwarded-proto')==='https'?'https:':url.protocol;
+  if(req.headers.get('origin')!==protocol+'//'+host||req.headers.get('sec-fetch-site')==='cross-site')return failure('Hãy thao tác trên website GUO.',403);
+  if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return failure('Yêu cầu không hợp lệ.',415);
+  if(Number(req.headers.get('content-length'))>8192)return failure('Dữ liệu quá dài.',413);
+  const text=await req.text();
+  if(Buffer.byteLength(text)>8192)return failure('Dữ liệu quá dài.',413);
+  let b:Input;
+  try{b=JSON.parse(text);if(!b||Array.isArray(b)||typeof b!=='object')throw new Error();}
+  catch{return failure('Dữ liệu không hợp lệ.');}
+  const action=safe(b.action);
+  if(action==='logout'||action==='edit'){
+    const current=await session(req);
+    if(action==='logout'){
+      if(current){
+        const {data,stamp,key,etag}=current;
+        data.sessions=data.sessions.filter(s=>s.digest!==stamp);
+        if(data.challenge?.purpose==='verify')delete data.challenge;
+        await save(key,data,etag);
+      }
+      return setCookie(setCookie(reply({profile:null}),sid,'',0),proof,'',0);
+    }
+    if(!current)return locked();
+    const values=details(b);
+    if(!values)return failure('Kiểm tra họ tên, số điện thoại Việt Nam và địa chỉ giao hàng.');
+    Object.assign(current.data,values);
+    await save(current.key,current.data,current.etag);
+    return reply({profile:view(current.data)});
+  }
+  if(!['register','login','verify-send','verify','reset-send','reset'].includes(action))return failure('Yêu cầu không hợp lệ.');
+  const email=safe(b.email).toLowerCase();
+  if(!validCustomerEmail(email)||!/^[-.a-z0-9_+]+@[a-z0-9.-]+$/.test(email))return failure('Vui lòng kiểm tra lại email.');
+  const key='users/'+hash(email);
+  if(action.startsWith('verify')){
+    const current=await session(req);
+    if(!current||current.key!==key)return locked();
+  }
+  const password=typeof b.password==='string'?b.password:'';
+  if(['register','login','reset'].includes(action)&&(password.length<10||password.length>128||!password.trim()))return failure('Mật khẩu cần từ 10 đến 128 ký tự.');
+  if(action==='login'||action==='register'){
+    if(!await rateLimit(req,'auth',36))return busy();
+    const prev=await load<Account>(key);
+    if(action==='register'){
+      const contact=details(b);
+      if(!contact)return failure('Vui lòng kiểm tra họ tên và thông tin liên hệ.');
+      if(prev)return failure('Email đã đăng ký trên GUO. Hãy đăng nhập hoặc chọn Quên mật khẩu.',409);
+      const salt=hex(16);
+      return signIn({...contact,email,verified:false,sessions:[],salt,digest:await passwordHash(password,salt)});
+    }
+    const a=prev?.data;
+    if(a&&Number(a.failures)>=8&&Number(a.lastFailure)>Date.now()-900000)return busy();
+    const digest=await passwordHash(password,a?.salt||hex(16));
+    if(!a||!prev)return invalid();
+    if(!equal(digest,a.digest)){
+      a.failures=(Number(a.lastFailure)>Date.now()-900000?(a.failures||0):0)+1;
+      a.lastFailure=Date.now();
+      await save(key,a,prev.etag);
+      return invalid();
+    }
+    return signIn(a,prev.etag);
+  }
+  const purpose=action.startsWith('verify')?'verify':'reset';
+  const isSend=action.endsWith('-send');
+  if(isSend&&!await rateLimit(req,'mail',5))return busy();
+  const saved=await load<Account>(key);
+  const badCode=()=>failure('Mã không đúng hoặc hết hạn. Nhập mã trong cùng trình duyệt đã yêu cầu.');
+  const a=saved?.data;
+  if(isSend){
+    const nonce=hex();
+    const sent=()=>setCookie(reply({sent:true}),proof,nonce,600);
+    if(!a||!saved)return sent();
+    if(purpose==='verify'&&a.verified)return reply({profile:view(a)});
+    if(Number(a.lastSend)>Date.now()-60000)return failure('Vui lòng chờ một phút trước khi gửi lại mã.',429);
+    const code=randomInt(10000000,100000000).toString();
+    a.lastSend=Date.now();
+    a.challenge={purpose,expires:Date.now()+600000,tries:0,digest:hash(nonce+':'+purpose+':'+code)};
+    await save(key,a,saved.etag);
+    try{await sendCustomerCode(email,code,purpose==='reset');}
+    catch{return failure('Không thể xác nhận việc gửi mã. Vui lòng kiểm tra hộp thư hoặc thử lại sau một phút.',503);}
+    return sent();
+  }
+  const nonce=cookie(req,proof);
+  const c=a?.challenge;
+  if(!a||!saved||!c||!/^[0-9a-f]{64}$/.test(nonce)||c.purpose!==purpose||c.expires<=Date.now()||c.tries>=5)return badCode();
+  if(!equal(hash(nonce+':'+purpose+':'+safe(b.code)),c.digest)){
+    c.tries++;
+    await save(key,a,saved.etag);
+    return badCode();
+  }
+  delete a.challenge;
+  a.sessions=[];
+  if(purpose==='reset'){
+    if(!a.verified){a.name='Khách GUO';a.phone='';a.address='';}
+    a.salt=hex(16);
+    a.digest=await passwordHash(password,a.salt);
+  }
+  a.verified=true;
+  return setCookie(await signIn(a,saved.etag),proof,'',0);
+}
+export async function POST(req:Request){
+  try{return await post(req);}catch(e){return handleError(e);}
+}

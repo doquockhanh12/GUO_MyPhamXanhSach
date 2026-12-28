@@ -1,0 +1,173 @@
+import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+// Only in-memory fixtures. No credentials, customer data, Blob calls or mail.
+const mock = `
+export class BlobPreconditionFailedError extends Error {}
+export const store=new Map();
+let version=0;
+export async function get(k,options){
+  if(options.access!=='private'||options.useCache!==false)throw Error('non-private read');
+  const found=store.get(k);
+  return found?{statusCode:200,stream:found.value,blob:{etag:found.etag}}:null;
+}
+export async function put(k,value,opts){
+  if(opts.access!=='private'||opts.addRandomSuffix!==false)throw Error('invalid write');
+  const old=store.get(k);
+  if(old&&(!opts.allowOverwrite||old.etag!==opts.ifMatch))throw new BlobPreconditionFailedError();
+  store.set(k,{value,etag:String(++version)});
+}`;
+const hooks=registerHooks({
+  resolve(name,c,next){
+    if(name==='server-only')return {url:'data:text/javascript,export default {}',shortCircuit:true};
+    if(name==='@vercel/blob')return {url:'data:text/javascript,'+encodeURIComponent(mock),shortCircuit:true};
+    if(name.startsWith('@/lib/'))return next(new URL('../'+name.slice(2)+'.ts',import.meta.url).href,c);
+    return next(name,c);
+  }
+});
+process.env.VERCEL_ENV='preview';
+process.env.ODOO_URL='https://crm.example.test';
+process.env.ODOO_CUSTOMER_API_KEY='test-only';
+const {store}=await import('@vercel/blob');
+const {GET,POST}=await import('../app/api/customer/route.ts');
+const {load,save,Conflict}=await import('../lib/customer-store.ts');
+hooks.deregister();
+const origin='https://guo.example.test', api=origin+'/api/customer';
+const email='same.admin@example.test', password='test-only-unique-password', admin='session_id=mock-odoo-admin';
+const user={name:'Khách GUO',password,email};
+const cookie=(r,kind='customer')=>r.headers.getSetCookie().find(s=>s.startsWith('__Host-guo_'+kind+'='))?.split(';')[0];
+const request=(action,body={},cookies=admin,source=origin)=>POST(new Request(api,{method:'POST',headers:{origin:source,cookie:cookies,'content-type':'application/json'},body:JSON.stringify({action,...body})}));
+const read=(cookies=admin,history=false)=>GET(new Request(api+(history?'?view=history':''),{headers:{cookie:cookies}}));
+const calls=[];
+let code,contacts=[],mailState='ok';
+globalThis.fetch=async (url,opts)=>{
+  assert.equal(url.origin,'https://crm.example.test');
+  assert.equal(opts.headers.get('authorization'),'Bearer test-only');
+  const data=JSON.parse(opts.body);
+  const path=url.pathname.slice('/json/2/'.length);
+  calls.push({path,data});
+  if(path==='res.company/search_read')return Response.json([{email_formatted:'GUO <sales@example.test>'}]);
+  if(path==='mail.mail/create'){
+    assert.equal(data.vals_list[0].email_to,email);
+    assert.equal(data.vals_list[0].auto_delete,true);
+    code=data.vals_list[0].body_html.match(/<strong>(\d{8})<\/strong>/)[1];
+    return Response.json([111]);
+  }
+  if(path==='mail.mail/send')return mailState==='ok'?Response.json(true):new Response(null,{status:503});
+  if(path==='mail.mail/search_read')return Response.json([{state:mailState}]);
+  if(path==='res.partner/search_read'){
+    assert.deepEqual(data.domain[0],['email_normalized','=',email]);
+    assert.deepEqual(data.domain.at(-1),['user_ids','not any',[['share','=',false]]]);
+    return Response.json(contacts);
+  }
+  if(path==='sale.order/search_read'){
+    assert.deepEqual(data.domain[0],['partner_id','=',88]);
+    return Response.json([{x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
+      {client_order_ref:'WC-123',state:'sale',delivery_status:'full'},{client_order_ref:'other'}]);
+  }
+  if(path==='x_guo_customer_care/search_read'){
+    assert.deepEqual(data.domain[0],['x_studio_partner_id','=',88]);
+    return Response.json([{x_studio_points:12,x_studio_event_type:'Earn'},{x_studio_points:-5,x_studio_event_type:'Redeem',x_studio_coupon:'DEMO'}]);
+  }
+  throw Error('Unexpected request');
+};
+test('Account links on desktop and mobile stay on GUO',()=>{
+  const source=readFileSync(new URL('../components/ShopHeader.tsx',import.meta.url),'utf8');
+  assert.equal(source.match(/href="\/tai-khoan"/g).length,2);
+  assert.doesNotMatch(source,/\/web\/(login|signup)|\/my\/home|portalOrigin/);
+});
+test('An Odoo session grants no GUO access. Unverified users cannot access CRM',async()=>{
+  assert.deepEqual(await (await read()).json(),{profile:null});
+  assert.equal((await read(admin,true)).status,401);
+  assert.equal((await request('edit',user)).status,401);
+  assert.equal((await request('register',user,admin,'https://elsewhere.example')).status,403);
+  assert.equal((await request('register',{...user,email:'not-an-email'})).status,400);
+  assert.equal((await request('register',{...user,password:'short'})).status,400);
+  assert.equal((await request('verify-send',{email})).status,401);
+  assert.equal(calls.length,0);
+});
+let session,verified;
+test('Standalone registration, session and profile only contain public fields',async()=>{
+  const r=await request('register',{...user,email:email.toUpperCase(),verified:true});
+  assert.equal(r.status,200);
+  assert.match(r.headers.get('cache-control'),/no-store/);
+  assert.match(r.headers.get('set-cookie'),/HttpOnly; Secure; Path=\/; SameSite=Lax/);
+  assert.doesNotMatch(r.headers.get('set-cookie'),/session_id/);
+  session=cookie(r);
+  assert.deepEqual((await r.json()).profile,{name:user.name,email,phone:'',address:'',verified:false});
+  assert.equal((await request('register',user)).status,409);
+  assert.equal((await read(admin+'; '+session,true)).status,403);
+  const edit=await request('edit',{name:'Tên người mua',phone:'0901234567',address:'Đường thử nghiệm',email:'other@example.test',verified:true},session);
+  assert.equal(edit.status,200);
+  const profile=(await (await read(session)).json()).profile;
+  assert.equal(profile.email,email);
+  assert.equal(profile.name,'Tên người mua');
+  assert.equal(profile.verified,false);
+  assert.equal((await request('edit',{name:'AA',phone:'12'},session)).status,400);
+  assert.equal(calls.length,0);
+  assert.equal([...store.values()].some(x=>x.value.includes(password)||x.value.includes(session.split('.')[1])),false);
+});
+test('Logout only clears GUO cookies. Password login restores saved profile',async()=>{
+  const out=await request('logout',{},admin+'; '+session);
+  assert.doesNotMatch(out.headers.get('set-cookie'),/session_id/);
+  assert.equal((await (await read(session)).json()).profile,null);
+  assert.equal((await request('login',{email,password:'wrong-password'})).status,401);
+  const r=await request('login',user);
+  session=cookie(r);
+  assert.equal((await r.json()).profile.phone,'0901234567');
+  assert.equal(calls.length,0);
+});
+test('Inbox proof is bound to the browser, purpose and session and cannot be replayed',async()=>{
+  assert.equal((await request('verify-send',{email:'other@example.test'},session)).status,401);
+  const r=await request('verify-send',{email},session);
+  assert.equal(r.status,200);
+  const proof=cookie(r,'proof');
+  const cookies=session+'; '+proof;
+  assert.equal((await request('verify',{email,code},session)).status,400);
+  assert.equal((await request('verify',{email,code:'00000000'},cookies)).status,400);
+  assert.equal((await request('reset',{email,code,password},cookies)).status,400);
+  const result=await request('verify',{email,code},cookies);
+  verified=cookie(result);
+  assert.equal((await result.json()).profile.verified,true);
+  assert.equal((await read(session,true)).status,401);
+  assert.equal((await request('verify',{email,code},verified+'; '+proof)).status,400);
+});
+test('Read only the unique buyer and exclude employee metadata, ambiguous matches and unrelated orders',async()=>{
+  assert.equal((await (await read(verified,true)).json()).history.orders.length,0);
+  contacts=[{email,id:88,name:'Buyer'}];
+  const result=await read(verified,true);
+  const {history}=await result.json();
+  assert.equal(history.points,7);
+  assert.equal(history.events[1].code,'DEMO');
+  assert.deepEqual(history.orders.map(o=>o.status),['Chờ xác nhận','Đã giao đủ']);
+  assert.doesNotMatch(JSON.stringify(history),/staff|partner_id|session_id/);
+  contacts.push({email,id:89,name:'Another'});
+  assert.equal((await read(verified,true)).status,503);
+  assert.equal(calls.at(-1).path,'res.partner/search_read');
+});
+test('Reset with a queued code rotates sessions, with no duplicate send',async()=>{
+  const original=Date.now;
+  try{
+    Date.now=()=>original()+70000;
+    mailState='outgoing';
+    const r=await request('reset-send',{email});
+    assert.equal(r.status,200);
+    assert.equal(calls.filter(c=>c.path==='mail.mail/create').length,2);
+    const proof=cookie(r,'proof');
+    const recovery=await request('reset',{email,password:'replacement-example',code},proof);
+    assert.equal(recovery.status,200);
+    assert.equal((await read(verified,true)).status,401);
+    assert.equal((await request('login',user)).status,401);
+    assert.equal((await request('login',{email,password:'replacement-example'})).status,200);
+    assert.equal((await request('reset',{email,password,code},proof)).status,400);
+  }finally{Date.now=original;}
+});
+test('Old versions cannot overwrite a newer profile',async()=>{
+  await save('sample',{version:1});
+  const old=await load('sample');
+  await save('sample',{version:2},old.etag);
+  await assert.rejects(save('sample',{version:3},old.etag),Conflict);
+  assert.equal((await load('sample')).data.version,2);
+});

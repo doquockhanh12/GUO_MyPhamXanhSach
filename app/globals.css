@@ -213,20 +213,8 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 .shop-search-results a:hover { color: var(--guo-plum); }
 .shop-search-results small { display: block; font-size: 13px; font-weight: 500; color: var(--guo-plum); }
 .shop-dialog p { color: var(--guo-muted); font-size: 14px; line-height: 1.75; }
-.shop-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
-.shop-dialog .shop-account-actions a {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  border-radius: 8px; min-height: 48px; padding: 11px; font-weight: 500;
-}
-.shop-account-actions .shop-register { border: 1px solid var(--guo-plum); color: var(--guo-plum); }
-.shop-account-actions .shop-register:hover { background: #f6eef3; }
-.shop-account .shop-portal-link {
-  display: flex; align-items: center; gap: 12px; padding-block: 14px;
-  border-top: 1px solid var(--guo-line); font-size: 14px;
-}
-.shop-portal-link svg { color: var(--guo-plum); }
-.shop-portal-link svg:last-child { margin-left: auto; }
-.shop-portal-link:hover { color: var(--guo-plum); text-decoration: underline; text-underline-offset: 4px; }
+.shop-mobile-menu .guo-account-mobile {display:flex; align-items:center; gap:10px; min-height:46px; font-weight:500;}
+.shop-actions .shop-account-trigger span { max-width:9ch; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .shop-leaves dl { margin: 8px 0 20px; }
 .shop-leaves dl > div { justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--guo-line); }
 .shop-leaves dt { gap: 7px; color: var(--guo-teal); font-weight: 500; }

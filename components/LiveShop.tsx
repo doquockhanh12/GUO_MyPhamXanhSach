@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CustomerProvider } from "./Customer";
 import { CartProvider } from "./Cart";
 import Shop from "./Shop";
 import { stockLabel } from "./ShopCatalog";
@@ -32,9 +33,9 @@ function mergePrices(products: Product[], quotes: Quote[], soldOutId?: string) {
   return changed ? updated : products;
 }
 
-type Props = { initial: Product[]; enabled: boolean; portalOrigin: string };
+type Props = { initial: Product[]; enabled: boolean };
 
-export default function LiveShop({ initial, enabled, portalOrigin }: Props) {
+export default function LiveShop({ initial, enabled }: Props) {
   const [catalogue, setCatalogue] = useState(initial);
   const active = useRef<AbortController | null>(null);
   const lastSnapshot = useRef(0);
@@ -81,8 +82,8 @@ export default function LiveShop({ initial, enabled, portalOrigin }: Props) {
     };
   }, [enabled, refresh]);
   return (
-    <CartProvider catalogue={catalogue} refresh={refresh}>
-      <Shop catalogue={catalogue} portalOrigin={portalOrigin} />
-    </CartProvider>
+    <CustomerProvider><CartProvider catalogue={catalogue} refresh={refresh}>
+      <Shop catalogue={catalogue} />
+    </CartProvider></CustomerProvider>
   );
 }

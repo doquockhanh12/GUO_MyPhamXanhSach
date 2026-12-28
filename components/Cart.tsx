@@ -1,3 +1,4 @@
+import {useCustomer} from "./Customer";
 import {validCustomerEmail} from "@/lib/customer-email";
 import Image from "next/image";
 import {
@@ -80,12 +81,14 @@ type CartProps = {
 };
 
 export function CartProvider({ children, catalogue, refresh }: CartProps) {
+  const profile = useCustomer();
   const products = useMemo(() => new Map(catalogue.map(p => [p.id, p])), [catalogue]);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [notice, setNotice] = useState("");
   const [review, setReview] = useState("");
   const [draft, setDraft] = useState<FormData | null>(null);
+  useEffect(() => { setDraft(null); }, [profile?.email]);
   const [note, setNote] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [posting, setPosting] = useState(false);
@@ -332,8 +335,9 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const heading = { cart: "Giỏ hàng", order: "Thông tin đặt hàng", consultation: "Tư vấn sản phẩm" };
   const displayEmpty = !lines.length && screen !== "consultation" && !posting;
 
-  function draftValue(field: string) {
-    return order ? String(draft?.get(field) ?? "") : "";
+  function draftValue(field: "name"|"phone"|"address"|"email"|"message") {
+    const saved = order ? draft?.get(field) : null;
+    return String(saved ?? (field !== "message" ? profile?.[field] ?? "" : ""));
   }
 
   function goBack() {
@@ -419,7 +423,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                           if (notice) setNotice("");
                         }}
                       >
-                        <fieldset className={styles.form} disabled={posting}>
+                        <fieldset className={styles.form} key={profile?.email || "guest"} disabled={posting}>
                           {!order && <p>Để lại thông tin để GUO liên hệ và cùng bạn chọn sản phẩm phù hợp.</p>}
                           <label>Họ và tên <span>(bắt buộc)</span>
                             <input name="name" autoComplete="name" required maxLength={100} defaultValue={draftValue("name")} />
