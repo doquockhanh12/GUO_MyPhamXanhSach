@@ -19,11 +19,16 @@ import { trackCart, trackCheckout, trackLead } from "@/lib/analytics";
 import type { CartLine, Product, Variant } from "@/lib/types";
 import { currency as vnd, inStock, stockLabel } from "./ShopCatalog";
 import styles from "./Cart.module.css";
+import {
+  type BasketLine, maxLines, maxQuantity, storageKey, toStoredLine, serializeCart,
+  restoreCart, groupCart, selectCartLines, selectedCartLines, afterCartPurchase,
+} from "@/lib/cart-state";
 
 type CartContextValue = {
   count: number;
   openCart: () => void;
   add: (product: Product, variant: Variant, quantity: number) => void;
+  buyNow: (product: Product, variant: Variant, quantity: number) => void;
 };
 
 type RequestKind = "order" | "consultation";
@@ -32,31 +37,10 @@ type Receipt = { kind: RequestKind; reference: string };
 type StoredLine = { productId: string; variantId: string; quantity: number };
 
 const CartContext = createContext<CartContextValue | null>(null);
-const storageKey = "guo.cart.v1";
-const maxLines = 50;
-const maxQuantity = 99;
-
-function toStoredLine({ product, variant, quantity }: CartLine): StoredLine {
-  return { productId: product.id, variantId: variant.id, quantity };
-}
-
-function readCart(products: ReadonlyMap<string, Product>): CartLine[] {
+function readCart(products: ReadonlyMap<string, Product>): BasketLine[] {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    if (!Array.isArray(stored)) return [];
-    const items = new Map<string, CartLine>();
-    for (const row of stored) {
-      const product = products.get(row?.productId);
-      const variant = product?.variants.find(option => option.id === row.variantId);
-      if (!product || !variant) continue;
-      if (!Number.isInteger(row.quantity) || row.quantity < 1) continue;
-      items.set(variant.id, { product, variant, quantity: Math.min(row.quantity, maxQuantity) });
-      if (items.size === maxLines) break;
-    }
-    return Array.from(items.values());
-  } catch {
-    return [];
-  }
+    return restoreCart(JSON.parse(localStorage.getItem(storageKey) || "[]"), products);
+  } catch { return []; }
 }
 
 function consultationNote(event: Event, products: ReadonlyMap<string, Product>) {
@@ -83,9 +67,17 @@ type CartProps = {
 export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const profile = useCustomer();
   const products = useMemo(() => new Map(catalogue.map(p => [p.id, p])), [catalogue]);
-  const [lines, setLines] = useState<CartLine[]>([]);
+  const [lines, setLines] = useState<BasketLine[]>([]);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<{ message: string; success: boolean } | null>(null);
+  const [direct, setDirect] = useState<CartLine | null>(null);
+  const directRef = useRef<CartLine | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
   const [review, setReview] = useState("");
   const [draft, setDraft] = useState<FormData | null>(null);
   useEffect(() => { setDraft(null); }, [profile?.email]);
@@ -94,12 +86,20 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const [posting, setPosting] = useState(false);
   const pending = useRef(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
-  const latestLines = useRef<CartLine[]>([]);
+  const latestLines = useRef<BasketLine[]>([]);
   const hydrated = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const unavailable = lines.some(line => !inStock(line.variant));
+  const selected = selectedCartLines(lines);
+  const directProduct = direct && products.get(direct.product.id);
+  const directVariant = directProduct && directProduct.variants.find(v => v.id === direct?.variant.id);
+  const directCurrent = direct && directProduct && directVariant
+    ? { product: directProduct, variant: directVariant, quantity: direct.quantity } : null;
+  const orderLines: CartLine[] = direct ? (directCurrent ? [directCurrent] : []) : selected;
+  const directChanged = !!direct && (!directCurrent || directCurrent.variant.price !== direct.variant.price ||
+    directCurrent.variant.status !== direct.variant.status);
+  const unavailable = orderLines.some(line => !inStock(line.variant));
 
   useEffect(() => {
     function restore() {
@@ -109,10 +109,13 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     function sync(event: StorageEvent) {
       if (event.key !== storageKey && event.key !== null) return;
       restore();
-      setReview("Giỏ hàng vừa thay đổi ở một cửa sổ khác. Vui lòng xem lại trước khi đặt hàng.");
+      if (!directRef.current) setReview("Giỏ hàng vừa thay đổi ở một cửa sổ khác. Vui lòng xem lại trước khi đặt hàng.");
     }
     function consult(event: Event) {
       if (pending.current) return;
+      directRef.current = null;
+      setDirect(null);
+      setNotice("");
       setNote(consultationNote(event, products));
       setScreen("consultation");
     }
@@ -126,12 +129,15 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
         const product = products.get(line.product.id);
         const variant = product?.variants.find(item => item.id === line.variant.id);
         return product && variant
-          ? [{ product, variant, quantity: line.quantity }] : [];
+          ? [{ ...line, product, variant }] : [];
       });
       if (previous.length !== next.length || next.some(({ variant }, i) =>
         variant.price !== previous[i].variant.price || variant.status !== previous[i].variant.status
       )) {
-        setReview("Giá hoặc tình trạng sản phẩm vừa thay đổi. Vui lòng xem lại giỏ hàng.");
+        // A change to an unselected cart item must not block a selected-only checkout.
+        if (!directRef.current && previous.some(line => line.selected && !next.some(n =>
+          n.variant.id === line.variant.id && n.variant.price === line.variant.price && n.variant.status === line.variant.status
+        ))) setReview("Giá hoặc tình trạng sản phẩm đã chọn vừa thay đổi. Vui lòng xem lại.");
         // Price and availability are never part of the persisted cart.
         if (previous.length !== next.length) saveCart(next);
         else {
@@ -165,38 +171,41 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     if (screen) title.current?.focus();
   }, [screen, receipt]);
 
-  function saveCart(next: CartLine[]) {
+  function saveCart(next: BasketLine[]) {
     latestLines.current = next;
     setLines(next);
     try {
-      if (next.length) localStorage.setItem(storageKey, JSON.stringify(next.map(toStoredLine)));
+      if (next.length) localStorage.setItem(storageKey, JSON.stringify(serializeCart(next)));
       else localStorage.removeItem(storageKey);
     } catch {
       // Buying still works in a tab with local storage disabled.
     }
   }
 
-  function changeQuantity(product: Product, variant: Variant, delta: number) {
+  function changeQuantity(product: Product, variant: Variant, delta: number, quiet = false) {
     if (pending.current || !Number.isInteger(delta) || !delta) return;
     const current = latestLines.current;
     const existing = current.find(line => line.variant.id === variant.id);
-    setNotice("");
-    if (!inStock(variant) && delta > 0) {
-      setNotice("Hết hàng");
-      return;
+    function report(message: string, success = false) {
+      if (quiet) setToast({ message, success });
+      else setNotice(success ? "" : message);
     }
+    if (!inStock(variant) && delta > 0) return report("Sản phẩm đã hết hàng.");
     if (!existing && current.length >= maxLines) {
-      setNotice("Một đơn có tối đa 50 lựa chọn. Bạn hãy bớt một sản phẩm trước khi thêm.");
-      return;
+      return report("Giỏ hàng có tối đa 50 lựa chọn. Hãy bớt một sản phẩm trước khi thêm.");
     }
     const previous = existing?.quantity ?? 0;
     const quantity = Math.max(0, Math.min(maxQuantity, previous + delta));
-    if (previous + delta > maxQuantity) {
-      setNotice("Giỏ hàng đã đạt giới hạn 99 sản phẩm cho lựa chọn này.");
+    if (quantity === previous) {
+      if (delta > 0) report("Giỏ hàng đã đạt giới hạn 99 sản phẩm cho lựa chọn này.");
+      return;
     }
-    if (quantity === previous) return;
     setReview("");
-    const updated = { product, variant, quantity };
+    const updated: BasketLine = {
+      product, variant, quantity,
+      addedAt: existing ? existing.addedAt : new Date().toISOString(),
+      selected: existing ? existing.selected : true,
+    };
     const next = existing
       ? current.map(line => line === existing ? updated : line).filter(line => line.quantity > 0)
       : [...current, updated];
@@ -204,22 +213,50 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     trackCart(quantity > previous ? "add_to_cart" : "remove_from_cart", {
       ...updated, quantity: Math.abs(quantity - previous),
     });
+    if (previous + delta > maxQuantity) report("Đã thêm đến giới hạn 99 sản phẩm.", quiet);
+    else report(quantity > previous ? "Đã thêm vào giỏ hàng" : "", true);
+  }
+
+  function selectLines(items: BasketLine[], checked: boolean) {
+    if (pending.current) return;
+    saveCart(selectCartLines(latestLines.current, new Set(items.map(line => line.variant.id)), checked));
+    setNotice("");
+    setReview("");
   }
 
   function openCart() {
+    directRef.current = null;
+    setDirect(null);
+    setToast(null);
+    setNotice("");
     setScreen("cart");
     refresh();
   }
 
   function add(product: Product, variant: Variant, quantity: number) {
-    if (pending.current || quantity < 1) return;
-    changeQuantity(product, variant, quantity);
-    openCart();
+    if (pending.current || !Number.isInteger(quantity) || quantity < 1) return;
+    changeQuantity(product, variant, quantity, true);
+  }
+
+  function buyNow(product: Product, variant: Variant, quantity: number) {
+    if (pending.current || !inStock(variant) || !Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity) return;
+    const line = { product, variant, quantity };
+    directRef.current = line;
+    setDirect(line);
+    setToast(null);
+    setNotice("");
+    setReview("");
+    setDraft(null);
+    setScreen("order");
+    refresh();
+    trackCheckout([line]);
   }
 
   function close() {
     if (pending.current) return;
     setScreen(null);
+    directRef.current = null;
+    setDirect(null);
     setReceipt(null);
     setDraft(null);
     setNotice("");
@@ -231,7 +268,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     event.preventDefault();
     if (pending.current || !screen || screen === "cart") return;
     const isOrder = screen === "order";
-    if (isOrder && (!lines.length || unavailable || review)) return;
+    if (isOrder && (!orderLines.length || unavailable || review || directChanged)) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const read = (field: string) => String(data.get(field) ?? "").trim();
@@ -261,7 +298,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
       email,
       address: isOrder ? address : undefined,
       message: message || undefined,
-      lines: isOrder ? lines.map(line => ({ ...toStoredLine(line), price: line.variant.price })) : [],
+      lines: isOrder ? orderLines.map(line => ({ ...toStoredLine(line), price: line.variant.price })) : [],
     };
     const body = JSON.stringify(payload);
     if (attempt.current?.body !== body) {
@@ -282,7 +319,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
       if (!response.ok || result?.ok !== true || typeof result.reference !== "string" || !result.reference) {
         if (isOrder && response.status === 409 &&
             ["OUT_OF_STOCK", "INSUFFICIENT_STOCK", "STALE_PRICE"].includes(result?.code)) {
-          const line = lines.find(item => item.variant.id === result.variantId);
+          const line = orderLines.find(item => item.variant.id === result.variantId);
           const choice = line && line.product.variants.length > 1 ? " (" + line.variant.name + ")" : "";
           const item = line ? line.product.name + choice : "Sản phẩm";
           const soldOut = result.code === "OUT_OF_STOCK";
@@ -302,11 +339,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
       }
       if (isOrder) {
         // A second tab may have added items while the order was being submitted.
-        const submitted = new Map(lines.map(line => [line.variant.id, line.quantity]));
-        const remaining = latestLines.current.map(line => ({
-          ...line, quantity: line.quantity - (submitted.get(line.variant.id) ?? 0),
-        }));
-        saveCart(remaining.filter(line => line.quantity > 0));
+        if (!direct) saveCart(afterCartPurchase(latestLines.current, orderLines));
         setReview("");
         setDraft(null);
         refresh();
@@ -325,15 +358,17 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   }
 
   const count = lines.reduce((total, line) => total + line.quantity, 0);
-  const subtotal = lines.reduce((total, line) =>
+  const orderCount = orderLines.reduce((total, line) => total + line.quantity, 0);
+  const subtotal = orderLines.reduce((total, line) =>
     total + (inStock(line.variant) ? line.variant.price * line.quantity : 0), 0);
   const order = screen === "order";
   const formVisible = order || screen === "consultation";
-  const warning = screen === "consultation" ? notice : unavailable
-    ? "Vui lòng xóa sản phẩm hết hàng khỏi giỏ trước khi đặt hàng." : review || notice;
-  const mustReview = order && (unavailable || !!review) && !posting;
+  const warning = screen === "consultation" ? notice : directChanged
+    ? "Giá hoặc tồn kho vừa thay đổi. Hãy quay lại sản phẩm và kiểm tra lựa chọn."
+    : unavailable ? (direct ? "Sản phẩm đã hết hàng." : "Vui lòng bỏ chọn sản phẩm hết hàng trước khi thanh toán.") : review || notice;
+  const mustReview = order && (unavailable || !!review || directChanged) && !posting;
   const heading = { cart: "Giỏ hàng", order: "Thông tin đặt hàng", consultation: "Tư vấn sản phẩm" };
-  const displayEmpty = !lines.length && screen !== "consultation" && !posting;
+  const displayEmpty = (!lines.length && screen === "cart" || !orderLines.length && order && !directChanged) && !posting;
 
   function draftValue(field: "name"|"phone"|"address"|"email"|"message") {
     const saved = order ? draft?.get(field) : null;
@@ -341,14 +376,18 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   }
 
   function goBack() {
+    if (direct) { close(); return; }
     if (formRef.current) setDraft(new FormData(formRef.current));
     setNotice("");
     setScreen("cart");
   }
 
   return (
-    <CartContext.Provider value={{ count, openCart, add }}>
+    <CartContext.Provider value={{ count, openCart, add, buyNow }}>
       {children}
+      <div className={styles.toastRegion} role="status" aria-live="polite" aria-atomic="true">
+        {toast && <div className={styles.toast}>{toast.success ? <Check size={19} /> : <ShoppingBag size={19} />}{toast.message}</div>}
+      </div>
       {screen && (
         <dialog
           ref={dialog}
@@ -360,7 +399,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
           <div className={styles.panel}>
             <header className={styles.head}>
               {order && !receipt && (
-                <button type="button" className={styles.icon} onClick={goBack} disabled={posting} aria-label="Về giỏ hàng">
+                <button type="button" className={styles.icon} onClick={goBack} disabled={posting} aria-label={direct ? "Về sản phẩm" : "Về giỏ hàng"}>
                   <ArrowLeft size={21} />
                 </button>
               )}
@@ -394,18 +433,37 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
               <>
                 <div className={styles.scroll} key={screen}>
                   {screen === "cart" && (
-                    <ul className={styles.list}>
-                      {lines.map(line => (
-                        <BasketItem line={line} key={line.variant.id} change={changeQuantity} />
-                      ))}
-                    </ul>
+                    <div className={styles.basket}>
+                      <div className={styles.selectAll}>
+                        <GroupCheckbox items={lines} label="Chọn tất cả" change={selectLines} />
+                        <span>{selected.length}/{lines.length} đã chọn</span>
+                      </div>
+                      {groupCart(lines).map(group => {
+                        const date = group.day ? group.day.split("-").reverse().join("/") : "Ngày thêm chưa xác định";
+                        return <section className={styles.dayGroup} key={group.day}>
+                          <h3 className={styles.date}>{group.day ? "Ngày " + date : date}</h3>
+                          {group.categories.map(category => (
+                            <section className={styles.category} key={category.name}>
+                              <div className={styles.categoryHead}>
+                                <GroupCheckbox items={category.items} label={category.name} change={selectLines} />
+                                <span>{category.items.length} lựa chọn</span>
+                              </div>
+                              <ul className={styles.list}>
+                                {category.items.map(line => <BasketItem key={line.variant.id} line={line}
+                                  change={changeQuantity} select={checked => selectLines([line], checked)} />)}
+                              </ul>
+                            </section>
+                          ))}
+                        </section>;
+                      })}
+                    </div>
                   )}
                   {formVisible && (
                     <>
                       {order && (
                         <details className={styles.overview}>
-                          <summary>Xem {count} sản phẩm trong đơn</summary>
-                          {lines.map(({ product, variant, quantity }) => (
+                          <summary>Xem {orderCount} sản phẩm trong đơn</summary>
+                          {orderLines.map(({ product, variant, quantity }) => (
                             <div className={styles.row} key={variant.id}>
                               <span>{product.name} {product.variants.length > 1 && (" · " + variant.name)} × {quantity}</span>
                               <b>{inStock(variant) ? vnd.format(variant.price * quantity) : stockLabel(variant)}</b>
@@ -452,7 +510,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                 </div>
                 <footer className={styles.footer}>
                   {screen !== "consultation" && (
-                    <div className={styles.total}><span>Tạm tính</span><b>{vnd.format(subtotal)}</b></div>
+                    <div className={styles.total}><span>Tạm tính{screen === "cart" && <small> ({orderCount} sản phẩm)</small>}</span><b>{vnd.format(subtotal)}</b></div>
                   )}
                   {formVisible ? (
                     <p className={styles.privacy}>
@@ -466,21 +524,21 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                   )}
                   {warning && <p className={styles.alert} role="alert">{warning}</p>}
                   {mustReview ? (
-                    <button type="button" className={styles.primary} onClick={goBack}>Xem lại giỏ hàng</button>
+                    <button type="button" className={styles.primary} onClick={goBack}>{direct ? "Xem lại sản phẩm" : "Xem lại giỏ hàng"}</button>
                   ) : formVisible ? (
-                    <button className={styles.primary} type="submit" form="guo-request" disabled={posting}>
+                    <button className={styles.primary} type="submit" form="guo-request" disabled={posting || (order && !orderLines.length)}>
                       {posting ? <><LoaderCircle size={18} className={styles.spin} /> Đang gửi…</>
                         : order ? "Gửi yêu cầu đặt hàng" : "Gửi yêu cầu tư vấn"}
                     </button>
                   ) : (
                     <>
-                      <button type="button" className={styles.primary} disabled={unavailable} onClick={() => {
+                      <button type="button" className={styles.primary} disabled={!selected.length || unavailable} onClick={() => {
                         setNotice("");
                         setReview("");
                         setScreen("order");
                         refresh();
-                        trackCheckout(lines);
-                      }}>Tiếp tục đặt hàng <ArrowRight size={18} /></button>
+                        trackCheckout(selected);
+                      }}>Thanh toán <ArrowRight size={18} /></button>
                       <button type="button" className={styles.secondary} onClick={close}>Tiếp tục mua sắm</button>
                     </>
                   )}
@@ -494,8 +552,25 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   );
 }
 
-function BasketItem({ line, change }: {
-  line: CartLine;
+function GroupCheckbox({ items, label, change }: {
+  items: BasketLine[]; label: string; change: (items: BasketLine[], checked: boolean) => void;
+}) {
+  const eligible = items.filter(line => inStock(line.variant));
+  const checked = eligible.length > 0 && eligible.every(line => line.selected) &&
+    !items.some(line => !inStock(line.variant) && line.selected);
+  const mixed = !checked && items.some(line => line.selected);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (input.current) input.current.indeterminate = mixed; }, [mixed]);
+  return <label className={styles.groupCheck}>
+    <input ref={input} type="checkbox" checked={checked} disabled={!eligible.length && !mixed}
+      onChange={() => change(items, !checked && eligible.length > 0)} />
+    <span>{label}</span>
+  </label>;
+}
+
+function BasketItem({ line, change, select }: {
+  line: BasketLine;
+  select: (checked: boolean) => void;
   change: (product: Product, variant: Variant, delta: number) => void;
 }) {
   const { product, variant, quantity } = line;
@@ -503,6 +578,9 @@ function BasketItem({ line, change }: {
   const label = product.variants.length > 1 ? product.name + " " + variant.name : product.name;
   return (
     <li className={styles.item}>
+      <input className={styles.itemCheck} type="checkbox" checked={line.selected}
+        disabled={!available && !line.selected} aria-label={"Chọn " + label}
+        onChange={e => select(e.target.checked)} />
       <Image
         src={variant.image || product.images[0]}
         alt=""

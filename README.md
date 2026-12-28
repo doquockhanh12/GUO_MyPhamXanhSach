@@ -94,12 +94,19 @@ Khi cần thay khóa, tạo khóa mới trong **Odoo → Tùy chọn của tôi 
 
 ### Tài khoản khách hàng
 
-Mục **Tài khoản** trên máy tính và điện thoại mở `/tai-khoan`. Khách dùng email và mật khẩu riêng của GUO. Đăng ký không tạo người dùng Odoo và đăng xuất chỉ thu hồi phiên mua hàng. Quản trị viên có thể mua hàng bằng cùng địa chỉ email. Hồ sơ lưu trên GUO điền sẵn khi đặt hàng. Khách có thể đổi thông tin nhận hàng từng lần. Quy trình tiếp nhận đơn cũ tiếp tục tạo hoặc tìm liên hệ khách hàng riêng trong CRM.
+Mục **Tài khoản** trên máy tính và điện thoại mở `/tai-khoan`. Hai giao diện đăng nhập và đăng ký ở `/tai-khoan#dang-nhap` và `/tai-khoan#dang-ky`, không chuyển đến trang quản trị Odoo. Khách dùng email và mật khẩu riêng của GUO. Đăng ký không tạo người dùng Odoo và đăng xuất chỉ thu hồi phiên mua hàng. Quản trị viên có thể mua hàng bằng cùng địa chỉ email. Hồ sơ lưu trên GUO điền sẵn khi đặt hàng. Khách có thể đổi thông tin nhận hàng từng lần. Quy trình tiếp nhận đơn cũ tiếp tục tạo hoặc tìm liên hệ khách hàng riêng trong CRM.
 
 - Kết nối kho Vercel Blob **private** bằng `BLOB_READ_WRITE_TOKEN` trên máy chủ. Phân vùng thử nghiệm tách khỏi dữ liệu chính. Mật khẩu lưu dưới dạng băm scrypt có salt. Cookie phiên GUO có thời hạn 7 ngày và chỉ được gửi qua HTTPS.
 - Để mở lịch sử đơn, Lá và voucher, khách phải xác minh email trên cùng trình duyệt trong 10 phút. Chỉ đọc dữ liệu khi có đúng một liên hệ cá nhân phù hợp, loại tài khoản nội bộ. Mã khôi phục mật khẩu là luồng riêng. Đổi mật khẩu vô hiệu hóa các phiên cũ.
 - Ưu tiên `ODOO_CUSTOMER_API_KEY` có quyền đọc hồ sơ khách, đơn, giao dịch Lá, công ty và gửi thư xác minh. Nếu thiếu, máy chủ dùng kết nối JSON-2 hiện có theo thứ tự `ODOO_API_KEY`, `ODOO_PRICES_API_KEY`. Nếu khóa cũ chỉ đọc được giá, cấu hình khóa riêng cho khách. Giữ nguyên quyền của khóa giá. Không đưa khóa hay dữ liệu xác thực vào trình duyệt.
 - Chạy `npm test` với các dịch vụ giả lập. Để kiểm thử thủ công, giữ nguyên phiên Odoo, đăng ký tại `/tai-khoan#dang-ky`, lưu thông tin, quay lại cửa hàng, kiểm tra biểu mẫu nhận hàng và đăng xuất GUO. Kiểm tra Odoo vẫn giữ phiên ban đầu.
+
+### Giỏ hàng và đặt hàng
+
+- **Thêm vào giỏ** chỉ cập nhật số lượng và thông báo; mở giỏ bằng biểu tượng ở thanh điều hướng. **Đặt hàng** mở biểu mẫu cho đúng biến thể/số lượng đang xem, không thay đổi giỏ.
+- Giỏ hàng nhóm theo ngày thêm (giờ Việt Nam) và danh mục. Các biến thể giống nhau gộp số lượng, giữ ngày thêm đầu tiên. Dữ liệu cũ chưa có ngày được nhóm riêng, không tự suy đoán.
+- Chọn tất cả, chọn theo danh mục hoặc từng dòng; tạm tính và yêu cầu đặt hàng chỉ bao gồm các dòng đã chọn. Sau khi gửi thành công, giữ lại các sản phẩm chưa chọn; giỏ được lưu trên trình duyệt.
+- Nút **Thanh toán** đưa tới biểu mẫu đặt hàng hiện có. Đây chưa phải cổng thanh toán trực tuyến; GUO xác nhận đơn và phí giao hàng qua Odoo trước khi thu tiền.
 
 ## Đọc hành vi trong Google Analytics
 

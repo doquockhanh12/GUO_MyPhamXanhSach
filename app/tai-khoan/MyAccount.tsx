@@ -45,11 +45,16 @@ export default function MyAccount(){
   const [retry,again]=useState(0);
   useEffect(()=>{
     let alive=true;
-    if(location.hash==="#dang-ky")change("register");
-    if(location.hash==="#quen-mat-khau")change("reset-send");
+    const readMode=()=>{
+      const hash=window.location.hash;
+      change(hash==="#dang-ky"?"register":hash==="#quen-mat-khau"?"reset-send":"login");
+      fail("");info("");
+    };
+    readMode();
+    window.addEventListener("hashchange",readMode);
     void customerRequest().then(r=>{if(alive){set(r.profile??null);fail(r.error||"");}});
     const stop=listenSession(()=>location.reload());
-    return ()=>{alive=false;stop();};
+    return ()=>{alive=false;stop();window.removeEventListener("hashchange",readMode);};
   },[]);
   useEffect(()=>{
     records(undefined);show("");
@@ -61,7 +66,7 @@ export default function MyAccount(){
   function switchMode(next:FormMode){
     if(busy)return;
     change(next);info("");fail("");
-    window.history.replaceState(null,"","/tai-khoan"+(next==="register"?"#dang-ky":next==="reset-send"?"#quen-mat-khau":""));
+    window.history.replaceState(null,"","/tai-khoan"+(next==="register"?"#dang-ky":next==="reset-send"?"#quen-mat-khau":"#dang-nhap"));
   }
   async function act(action:string,values:Record<string,string>={}){
     if(busy)return;
@@ -105,7 +110,7 @@ export default function MyAccount(){
       <div className={s.visual} aria-hidden="true"/>
       <div className={s.entry}>
         <small className={s.kicker}>TÀI KHOẢN GUO</small>
-        <h1>{reset?"Quên mật khẩu":mode==="login"?"Chào bạn trở lại":"Tạo tài khoản"}</h1>
+        <h1>{reset?"Quên mật khẩu":mode==="login"?"Đăng nhập GUO":"Đăng ký tài khoản"}</h1>
         {!reset?<div className={s.tabs}>
           {(["login","register"] as const).map(t=><button key={t} type="button" aria-pressed={mode===t} onClick={()=>switchMode(t)}>{labels[t]}</button>)}
         </div>:<p>{mode==="reset"?"Nhập mã và mật khẩu mới.":"Nhập email đã đăng ký với GUO để nhận mã xác minh."}</p>}

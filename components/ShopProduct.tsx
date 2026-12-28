@@ -176,7 +176,7 @@ function PriceDetails({ product }: { product: Product }) {
 
 export function ShopProduct({ product, variant: initial, back, ...favorites }: ProductProps & { back: () => void }) {
   const { products } = useCatalogue();
-  const { add } = useCart();
+  const { add, buyNow } = useCart();
   const consent = useAnalyticsConsent();
   const [variantId, setVariantId] = useState(initial.id);
   const variant = product.variants.find(v => v.id === variantId) ?? initial;
@@ -239,9 +239,14 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
                   <output aria-label="Số lượng">{quantity}</output>
                   <button aria-label="Tăng số lượng" onClick={() => setQuantity(quantity + 1)} disabled={quantity >= 99}><Plus size={16} /></button>
                 </div>
-                <button className="guo-primary" onClick={() => add(product, variant, quantity)}>
-                  <ShoppingBag size={18} /> Thêm vào giỏ
-                </button>
+                <div className="shop-purchase-buttons">
+                  <button className="guo-primary shop-add-button" onClick={() => add(product, variant, quantity)}>
+                    <ShoppingBag size={18} /> Thêm vào giỏ
+                  </button>
+                  <button className="guo-primary" onClick={() => buyNow(product, variant, quantity)}>
+                    Đặt hàng <ChevronRight size={18} />
+                  </button>
+                </div>
               </>
             ) : (
               <button className="guo-primary" onClick={() => consult(product, variant)}>
