@@ -132,6 +132,6 @@ Google Analytics chỉ khởi chạy sau khi đồng ý. Có thể thay đổi �
 
 ## Ảnh sản phẩm
 
-Thư mục `public/products` chứa 156 ảnh từ [danh mục GUO](https://guo.vn/san-pham). Ảnh bìa của 73 sản phẩm có chiều rộng từ 960 đến 2.000 px. Danh sách, kết quả tìm kiếm và giỏ hàng dùng Next.js Image để chọn kích thước theo màn hình. Trang chi tiết và trình phóng to dùng trực tiếp ảnh gốc lưu cùng website. Hình minh họa Body Oil chỉ dùng ở banner trang chủ.
+Thư mục `public/products` chứa 156 ảnh từ [danh mục GUO](https://guo.vn/san-pham). Ảnh bìa của 73 sản phẩm có chiều rộng từ 960 đến 2.000 px. Danh sách, kết quả tìm kiếm và giỏ hàng dùng Next.js Image để chọn kích thước theo màn hình. Trang chi tiết và trình phóng to dùng trực tiếp ảnh gốc lưu cùng website. Hình minh họa Body Oil chỉ dùng ở banner trang chủ. Trang tài khoản dùng [banner thương hiệu GUO chính thức](https://guo.vn/wp-content/uploads/2026/10/GUO-Cosmetics-%E2%80%94-The-Organic-Natural-Skincare.webp), lưu tại `public/guo-brand-banner.webp` và căn khung bằng CSS.
 
 Khi thay ảnh, lưu tệp mới vào `public/products` và ghi nguồn vào `data/photo-sources.json`. Trong `data/catalog.json`, dùng `images[0]` cho ảnh bìa, các ảnh kế tiếp cho thư viện và `variants[].image` cho từng lựa chọn. Có thể dùng chung ảnh bìa cho những mã không có ảnh riêng. Ưu tiên ảnh không in giá vì giá bán được đọc từ Odoo. Chạy `npm test` để kiểm tra đường dẫn của mọi lựa chọn.

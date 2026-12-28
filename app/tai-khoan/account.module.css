@@ -7,7 +7,7 @@
 .main :is(.text,.back):hover {text-decoration:underline;text-underline-offset:4px}
 .main .pending {margin:50px auto;text-align:center}
 .main .access {display:grid;grid-template-columns:1.05fr 1fr;max-width:1040px;margin-top:clamp(32px,6vh,86px);border-radius:24px;background:#fff;border:1px solid #ebdfe6;overflow:hidden}
-.visual {background:#eaddd3 url('/hero.webp') 78% center/cover no-repeat;min-height:520px}
+.visual {background:#e8dfd0 url('/guo-brand-banner.webp') 16% center/cover no-repeat;min-height:520px}
 .entry {padding:clamp(32px,4.2vw,72px);align-self:center;min-width:0}
 .main h1 {font-size:clamp(29px,3.3vw,42px);line-height:1.25;font-weight:550;letter-spacing:-.045em;margin:10px 0 22px;overflow-wrap:anywhere}
 .main h2 {font-size:24px;letter-spacing:-.03em;margin-bottom:20px}
@@ -53,7 +53,7 @@
   .main .access,.workspace {grid-template-columns:1fr}
   .main .profile,.main .access {margin-top:24px}
   .main .entry {padding:24px 20px}
-  .visual {min-height:130px;background-position:78% 49%}
+  .visual {min-height:130px;background-position:center}
   .workspace {gap:16px}
   .workspace nav {grid-template-columns:1fr 1fr}
   .main .workspace nav button {padding:12px 8px;font-size:13px;gap:6px}

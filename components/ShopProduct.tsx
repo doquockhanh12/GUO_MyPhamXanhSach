@@ -219,8 +219,8 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
           <p className="shop-meta">{product.sku}</p>
           <h1>{product.name}</h1>
           <div className="shop-prices" aria-live="polite">
-            <strong>{currency.format(variant.price)}</strong>
-            {savings > 0 && <del>{currency.format(variant.originalPrice!)}</del>}
+            <strong>{currency.format(variant.price * quantity)}</strong>
+            {savings > 0 && <del>{currency.format(variant.originalPrice! * quantity)}</del>}
             <span className={available ? "is-available" : ""}>{stockLabel(variant)}</span>
           </div>
           {product.variants.length > 1 && <fieldset className="shop-options">
@@ -270,7 +270,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
             <Info product={product} topic="price" title="Chi tiết giá"><PriceDetails product={product} /></Info>
             {savings > 0 && (
               <Info product={product} topic="promotion" title="Ưu đãi">
-                Bạn tiết kiệm {currency.format(savings)} so với giá gốc {currency.format(variant.originalPrice!)}.
+                Bạn tiết kiệm {currency.format(savings * quantity)} so với giá gốc {currency.format(variant.originalPrice! * quantity)}.
               </Info>
             )}
             <Info product={product} topic="shipping" title="Giao hàng">
