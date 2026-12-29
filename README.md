@@ -24,7 +24,10 @@ Mở http://localhost:3000. Sao chép `.env.example` thành `.env.local` nếu c
 
 - 73 sản phẩm gốc có 164 lựa chọn trong `data/catalog.json`. Mỗi lựa chọn tương ứng một bản ghi `product.template` ở Odoo. Tham chiếu nội bộ `default_code` trùng `variant.id` và `item_id` trên GA4. Ví dụ, Body Oil có mã phân tích GUO-42129, chai 50 ml là 42129-V42386 và chai 150 ml là 42129-V42387.
 - Máy chủ tính lại số tiền và đọc lại giá, tình trạng bán cùng tồn khả dụng trước khi gửi yêu cầu. Chỉ những lựa chọn còn hàng mới được đặt.
-- `POST /api/request` nhận yêu cầu tư vấn hoặc yêu cầu đặt hàng chờ xác nhận. Máy chủ chỉ trả mã GUO khi Odoo xác nhận đã ghi nhận. Từ **CRM → Quy trình**, bỏ bộ lọc **My Opportunities** nếu cần xem cơ hội chưa phân công, rồi tìm theo mã GUO. Đội phụ trách kiểm tra hàng, phí giao và thông tin khách trước khi lập báo giá hoặc đơn bán.
+- GUO gửi trực tiếp tới Odoo qua `POST /api/request` trên máy chủ GUO. Việc gửi yêu cầu, tra cứu giá và kiểm tra kho hoạt động độc lập với WordPress và WooCommerce. Các đơn cũ có mã `WC-` vẫn giữ nguyên nguồn gốc trong Odoo.
+- **Tư vấn** tạo Lead trong CRM. Họ tên, email, điện thoại và lời nhắn lần lượt vào `contact_name`, `email_from`, `phone` và `description`. Yêu cầu tư vấn có dòng đặt hàng bị từ chối trước khi gửi đi.
+- **Đặt hàng** gửi thêm `x_guo_buyer_name`, `x_guo_buyer_email`, `x_guo_ship_to` và `x_guo_items`. Mỗi dòng hàng gồm mã SKU, số lượng, đơn giá, phân cách bằng dấu `|`. Nếu một dòng sai giá hoặc thiếu hàng, GUO từ chối cả đơn. Chỉ khi Odoo tiếp nhận thành công, khách mới thấy mã `GUO-`.
+- Trong **CRM → Đơn website GUO**, tìm theo mã yêu cầu. Kiểm tra tên khách, email, địa chỉ, SKU, số lượng và giá đã chuyển sang Odoo. Quản trị viên phân công đơn, sau đó nhân viên được giao xác nhận. Khi kiểm thử, đối chiếu cơ hội với trạng thái Won sau xác nhận, rồi kiểm tra tồn kho và lịch sử Lá sau khi hoàn tất giao hàng.
 - Website không thu tiền. Một yêu cầu vào CRM chưa phải doanh thu. Khi không nhận được xác nhận sau khi đã gửi, đối chiếu mã trước khi gửi lại. Chế độ biểu mẫu gộp các lần gửi cùng mã trong 15 phút trên cùng phiên máy chủ. Chế độ JSON-2 dùng ID bên ngoài để nhận diện yêu cầu giữa các phiên.
 
 ## Cấu hình Vercel

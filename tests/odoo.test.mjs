@@ -260,6 +260,46 @@ const restocked=live.find(record=>record.default_code===hiddenVariant.id);
 restocked.is_storable=true;
 restocked.free_qty=5;
 restocked.x_guo_stock_state='low';
+// Same mailbox, one consultation and one multi-SKU checkout. With the
+// production form transport, no credentials or other shops are involved.
+{
+  const actor = {name:'Khách kiểm thử', email:'webshop@guo.example.com'};
+  const inquiry = {...consult(), ...actor, message:'Tư vấn hai sản phẩm'};
+  const buyer = {...order, ...actor, requestId:randomUUID(), lines:[
+    {...line,quantity:2}, {...hiddenLine,quantity:1}
+  ]};
+  const oldQty=live[0].free_qty, oldState=live[0].x_guo_stock_state;
+  live[0].free_qty=5;
+  live[0].x_guo_stock_state='in';
+  const previous=posts.length;
+  await check({...inquiry, lines:[line]},400);
+  assert.equal(posts.length,previous);
+  const leadResult=await check(inquiry,200);
+  const [receipt,repeat]=await Promise.all([check(buyer,200),check(buyer,200)]);
+  assert.deepEqual(receipt,repeat);
+  assert.notEqual(receipt.reference,leadResult.reference);
+  assert.match(receipt.reference,/^GUO-[A-F0-9]{16}$/);
+  assert.equal(posts.length,previous+2);
+  const [[leadUrl,leadRequest],[saleUrl,saleRequest]]=posts.slice(previous);
+  for(const uri of [leadUrl,saleUrl])assert.equal(uri.href,'https://site.example/website/form/crm.lead');
+  assert.equal(leadRequest.body.has('x_guo_items'),false);
+  assert.equal(leadRequest.body.get('contact_name'),actor.name);
+  assert.equal(leadRequest.body.get('email_from'),actor.email);
+  assert.equal(saleRequest.body.get('x_guo_buyer_email'),actor.email);
+  assert.equal(saleRequest.body.get('x_guo_buyer_name'),actor.name);
+  assert.equal(saleRequest.body.get('x_guo_ship_to'),buyer.address);
+  assert.equal(saleRequest.body.get('x_guo_items'),buyer.lines.map(l=>[l.variantId,l.quantity,l.price].join('|')).join('\n'));
+  assert.ok(saleRequest.body.get('name').includes(receipt.reference));
+  assert.equal(saleRequest.body.has('state'),false);
+  assert.equal(saleRequest.body.has('user_id'),false);
+  restocked.free_qty=0;
+  const rejected=await check({...buyer,requestId:randomUUID()},409);
+  assert.equal(rejected.variantId,hiddenLine.variantId);
+  assert.equal(posts.length,previous+2);
+  restocked.free_qty=5;
+  live[0].free_qty=oldQty;
+  live[0].x_guo_stock_state=oldState;
+}
 const third=live.find(r=>r!==live[0]&&r!==restocked);
 third.is_storable=true;
 third.free_qty=73269;

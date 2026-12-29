@@ -60,6 +60,11 @@ function parseRequest(body: Record<string, unknown>) {
   if (contact.length < 2 || !phonePattern.test(phone) || !validCustomerEmail(email)) {
     throw new InvalidInput('Vui lòng kiểm tra họ tên, số điện thoại và email.');
   }
+  // x_guo_items starts the Odoo order workflow. A consultation can only
+  // describe products in its message and must never submit purchase lines.
+  if (kind === 'consultation' && Array.isArray(lines) && lines.length) {
+    throw new InvalidInput('Yêu cầu tư vấn chỉ nhận lời nhắn. Hãy dùng giỏ hàng để đặt sản phẩm.');
+  }
   if (!Array.isArray(lines) || lines.length > 50 || (kind === 'order' && (!lines.length || address.length < 6))) {
     throw new InvalidInput('Vui lòng kiểm tra địa chỉ và giỏ hàng (tối đa 50 dòng).');
   }
