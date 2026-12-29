@@ -17,18 +17,22 @@ export async function customerRequest(data?:object,history=false):Promise<Custom
   }
 }
 // Do not store customer information in the cart or in localStorage.
+// Use one channel per page. BroadcastChannel excludes only the sending
+// instance, so a separate sender would also reload the form that just saved.
+let sessionChannel:BroadcastChannel|undefined;
+function channelForPage(){
+  if(typeof BroadcastChannel==="undefined")return;
+  return sessionChannel??=new BroadcastChannel("guo-customer");
+}
 export function listenSession(refresh:()=>void){
-  const channel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("guo-customer"):null;
+  const channel=channelForPage();
   const restore=(e:PageTransitionEvent)=>{if(e.persisted) refresh();};
   window.addEventListener("pageshow",restore);
-  if(channel)channel.onmessage=refresh;
-  return ()=>{window.removeEventListener("pageshow",restore);channel?.close();};
+  channel?.addEventListener("message",refresh);
+  return ()=>{window.removeEventListener("pageshow",restore);channel?.removeEventListener("message",refresh);};
 }
 export function notifySession(){
-  if(typeof BroadcastChannel==="undefined")return;
-  const channel=new BroadcastChannel("guo-customer");
-  channel.postMessage("refresh");
-  channel.close();
+  channelForPage()?.postMessage("refresh");
 }
 export function CustomerProvider({children}:{children:ReactNode}){
   const [profile,set]=useState<Profile|null>();
