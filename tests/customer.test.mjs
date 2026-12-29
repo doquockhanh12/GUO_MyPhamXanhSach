@@ -42,26 +42,28 @@ const cookie=(r,kind='customer')=>r.headers.getSetCookie().find(s=>s.startsWith(
 const request=(action,body={},cookies=admin,source=origin)=>POST(new Request(api,{method:'POST',headers:{origin:source,cookie:cookies,'content-type':'application/json'},body:JSON.stringify({action,...body})}));
 const read=(cookies=admin,history=false)=>GET(new Request(api+(history?'?view=history':''),{headers:{cookie:cookies}}));
 const calls=[];
-let code,contacts=[],mailState='ok',createFailure=false;
+let code,contacts=[],createFailure=false,unsafeTemplate=false;
 globalThis.fetch=async (url,opts)=>{
   assert.equal(url.origin,'https://crm.example.test');
   assert.equal(opts.headers.get('authorization'),'Bearer test-only');
   const data=JSON.parse(opts.body);
   const path=url.pathname.slice('/json/2/'.length);
   calls.push({path,data});
-  if(path==='mail.mail/default_get'){assert.deepEqual(data.fields,['email_from']);return Response.json({email_from:'GUO <notifications@example.test>'});}
-  if(path==='mail.mail/create'){
-    assert.equal(data.vals_list[0].email_to,email);
-    assert.equal(data.vals_list[0].email_from,'GUO <notifications@example.test>');
-    assert.equal(data.vals_list[0].message_type,'email_outgoing');
-    assert.equal(data.vals_list[0].auto_delete,true);
-    code=data.vals_list[0].body_html.match(/<strong>(\d{8})<\/strong>/)[1];
-    if(createFailure)return Response.json({error:{data:{name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code}}},{status:500});
-    return Response.json([111]);
+  if(path==='mail.template/search_read'){
+    assert.deepEqual(data.domain,[['name','=','GUO Website OTP - API only'],['model','=','res.company'],['active','=',true]]);
+    return Response.json([{id:50,use_default_to:unsafeTemplate,email_to:false,email_cc:false,partner_to:false,partner_cc:false,attachment_ids:[],report_template_ids:[],auto_delete:true}]);
   }
-  if(path==='mail.mail/has_access'){assert.deepEqual(data,{ids:[],operation:'create'});return Response.json(false);}
-  if(path==='mail.mail/send')return mailState==='ok'?Response.json(true):new Response(null,{status:503});
-  if(path==='mail.mail/search_read')return Response.json([{state:mailState}]);
+  if(path==='res.company/search_read')return Response.json([{id:1}]);
+  if(path==='mail.template/send_mail'){
+    assert.deepEqual(data.ids,[50]);assert.equal(data.res_id,1);assert.equal(data.force_send,true);assert.equal(data.raise_exception,true);
+    const v=data.email_values;
+    assert.equal(v.email_to,email);assert.equal(v.email_cc,false);assert.equal(v.auto_delete,true);
+    assert.deepEqual(v.recipient_ids,[[6,0,[]]]);assert.deepEqual(v.recipient_cc_ids,[[6,0,[]]]);assert.deepEqual(v.attachment_ids,[[6,0,[]]]);
+    assert.equal(v.model,false);assert.equal(v.res_id,false);
+    code=v.body_html.match(/<strong>(\d{8})<\/strong>/)[1];
+    if(createFailure)return Response.json({error:{data:{name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code}}},{status:500});
+    return Response.json(111);
+  }
   if(path==='res.partner/search_read'){
     assert.deepEqual(data.domain[0],['email_normalized','=',email]);
     assert.deepEqual(data.domain.at(-1),['user_ids','not any',[['share','=',false]]]);
@@ -152,14 +154,13 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
   assert.equal((await read(verified,true)).status,503);
   assert.equal(calls.at(-1).path,'res.partner/search_read');
 });
-test('Reset with a queued code rotates sessions, with no duplicate send',async()=>{
+test('Reset with a native Odoo code rotates sessions, with no duplicate send',async()=>{
   const original=Date.now;
   try{
     Date.now=()=>original()+70000;
-    mailState='outgoing';
     const r=await request('reset-send',{email});
     assert.equal(r.status,200);
-    assert.equal(calls.filter(c=>c.path==='mail.mail/create').length,2);
+    assert.equal(calls.filter(c=>c.path==='mail.template/send_mail').length,2);
     const proof=cookie(r,'proof');
     const recovery=await request('reset',{email,password:'replacement-example',code},proof);
     assert.equal(recovery.status,200);
@@ -177,14 +178,20 @@ test('Old versions cannot overwrite a newer profile',async()=>{
   assert.equal((await load('sample')).data.version,2);
 });
 
-test('Failed mail creation never retries a write and logs only safe categories',async()=>{
+test('Failed mail template send never retries a write and logs only safe categories',async()=>{
   const warn=console.warn,logs=[],before=calls.length;
   try{
     createFailure=true;console.warn=(...args)=>logs.push(args.join(' '));
     await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
-    assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.mail/default_get','mail.mail/create','mail.mail/has_access']);
+    assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read','res.company/search_read','mail.template/send_mail']);
     assert.match(logs.join(' '),/access-denied/);
-    assert.match(logs.join(' '),/create-denied/);
     assert.doesNotMatch(logs.join(' '),/same\.admin@example\.test|12345678|test-only/);
   }finally{createFailure=false;console.warn=warn;}
+});
+
+test('Reject an OTP template with default recipients without sending',async()=>{
+  const before=calls.length,warn=console.warn;
+  try {unsafeTemplate=true;console.warn=()=>{};await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
+    assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read']);
+  }finally{unsafeTemplate=false;console.warn=warn;}
 });

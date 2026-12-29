@@ -50,38 +50,30 @@ async function call(model:string, method:string, params:object) {
   }
   return result;
 }
+// Dedicated native Odoo template. Keep it unlinked to customer records, with
+// no default To/CC partners or attachments. The OTP is generated only here.
+const otpTemplate='GUO Website OTP - API only';
 export async function sendCustomerCode(email:string, code:string, reset:boolean) {
   const action=reset?'đặt lại mật khẩu':'xác minh email';
-  // Match the working native Odoo email form: let the authenticated Odoo
-  // account and alias domain compute the sender, not the company contact email.
-  const defaults=await call('mail.mail','default_get',{fields:['email_from']});
-  const sender=typeof defaults?.email_from==='string'?defaults.email_from.trim():'';
-  if(!sender.includes('@'))throw failureStage('mail.mail','default_get','sender-invalid');
-  let created:any;
-  try{created=await call('mail.mail','create',{vals_list:[{
-    email_from:sender,message_type:'email_outgoing',
-    email_to:email,subject:'GUO • Mã '+action,
-    body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực 10 phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>',
-    auto_delete:true
-  }]});}catch(error){
-    // Diagnose the API principal without broadening permissions or replaying a
-    // possibly committed write. The native UI user and the API key can differ.
-    try{
-      const canCreate=await call('mail.mail','has_access',{ids:[],operation:'create'});
-      console.warn('[guo-customer-odoo]',JSON.stringify({model:'mail.mail',method:'has_access',reason:canCreate===true?'create-allowed':canCreate===false?'create-denied':'unknown-access'}));
-    }catch{}
-    throw error;
-  }
-  const ids=Array.isArray(created)?created:Array.isArray(created?.ids)?created.ids:[created];
-  if(ids.length!==1||!Number.isSafeInteger(ids[0])||ids[0]<=0)throw failureStage('mail.mail','create','invalid-id');
-  // The mail is queued on create. Never create a duplicate on an ambiguous send.
-  try{await call('mail.mail','send',{ids,raise_exception:true});}
-  catch{
-    // Only keep a challenge usable if the mail may already have been delivered
-    // or the outgoing queue can still deliver it. Never create a second mail.
-    const state=await read('mail.mail',[['id','=',ids[0]]],['state'],1);
-    if(state.length&&!['sent','outgoing'].includes(str(state[0].state)))throw failureStage('mail.mail','send','delivery-failed');
-  }
+  const templates=await read('mail.template',[
+    ['name','=',otpTemplate],['model','=','res.company'],['active','=',true]
+  ],['id','use_default_to','email_to','email_cc','partner_to','partner_cc','attachment_ids','report_template_ids','auto_delete'],2);
+  const t=templates[0];
+  if(templates.length!==1||!Number.isSafeInteger(t?.id)||t.use_default_to!==false||t.email_to||t.email_cc||t.partner_to||t.partner_cc||
+    !Array.isArray(t.attachment_ids)||t.attachment_ids.length||!Array.isArray(t.report_template_ids)||t.report_template_ids.length||t.auto_delete!==true)
+    throw failureStage('mail.template','search_read','unsafe-template-configuration');
+  const companies=await read('res.company',[['active','=',true]],['id'],2,'id asc');
+  if(companies.length!==1||!Number.isSafeInteger(companies[0]?.id))throw failureStage('res.company','search_read','ambiguous-company');
+  // Both create and SMTP submission are handled by Odoo's native template
+  // method, in one call. No second transport/replay after an uncertain result.
+  const mailId=await call('mail.template','send_mail',{
+    ids:[t.id],res_id:companies[0].id,force_send:true,raise_exception:true,
+    email_values:{email_to:email,email_cc:false,recipient_ids:[[6,0,[]]],recipient_cc_ids:[[6,0,[]]],
+      attachment_ids:[[6,0,[]]],model:false,res_id:false,auto_delete:true,
+      subject:'GUO • Mã '+action,
+      body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực 10 phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>'}
+  });
+  if(!Number.isSafeInteger(mailId)||mailId<=0)throw failureStage('mail.template','send_mail','invalid-id');
 }
 type Row=Record<string,unknown>;
 async function read(model:string,domain:unknown[],fields:string[],limit:number,order='id desc'):Promise<Row[]> {
