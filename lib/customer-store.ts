@@ -5,7 +5,7 @@ import type {Profile} from '@/lib/customer';
 export type Account = Profile & {
   salt:string; digest:string;
   sessions:{digest:string; until:number}[];
-  challenge?:{purpose:'reset'|'verify'; digest:string; expires:number; tries:number};
+  challenge?:{purpose:'reset'|'verify'|'reset-authorized'; digest:string; expires:number; tries:number};
   lastSend?:number; lastFailure?:number; failures?:number;
 };
 export type Versioned<T>={data:T; etag:string};

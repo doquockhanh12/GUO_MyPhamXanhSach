@@ -147,7 +147,7 @@ async function post(req:Request){
     await save(current.key,current.data,current.etag);
     return reply({profile:view(current.data)});
   }
-  if(!['register','login','verify-send','verify','reset-send','reset'].includes(action))return failure('Yêu cầu không hợp lệ.');
+  if(!['register','login','verify-send','verify','reset-send','reset-verify','reset'].includes(action))return failure('Yêu cầu không hợp lệ.');
   const email=safe(b.email).toLowerCase();
   if(!validCustomerEmail(email)||!/^[-.a-z0-9_+]+@[a-z0-9.-]+$/.test(email))return failure('Vui lòng kiểm tra lại email.');
   const key='users/'+hash(email);
@@ -199,16 +199,28 @@ async function post(req:Request){
   }
   const nonce=cookie(req,proof);
   const c=a?.challenge;
+  if(action==='reset'){
+    if(!a||!saved||!c||c.purpose!=='reset-authorized'||c.expires<=Date.now()||
+       !/^[0-9a-f]{64}$/.test(nonce)||!equal(hash('reset-authorized:'+nonce),c.digest)){
+      return failure('Vui lòng xác minh lại email trước khi đặt mật khẩu mới.',403);
+    }
+    if(!a.verified){a.name='Khách GUO';a.phone='';a.address='';}
+    a.verified=true;
+    return replacePassword(a,password,saved.etag);
+  }
   if(!a||!saved||!c||!/^[0-9a-f]{64}$/.test(nonce)||c.purpose!==purpose||c.expires<=Date.now()||c.tries>=5)return badCode();
   if(!equal(hash(nonce+':'+purpose+':'+safe(b.code)),c.digest)){
     c.tries++;
     await save(key,a,saved.etag);
     return badCode();
   }
-  if(purpose==='reset'){
-    if(!a.verified){a.name='Khách GUO';a.phone='';a.address='';}
-    a.verified=true;
-    return replacePassword(a,password,saved.etag);
+  if(action==='reset-verify'){
+    // Exchange the OTP once for a short-lived, browser-bound proof. No session
+    // or password change is issued until the final form is submitted.
+    const grant=hex();
+    a.challenge={purpose:'reset-authorized',expires:Date.now()+300000,tries:0,digest:hash('reset-authorized:'+grant)};
+    await save(key,a,saved.etag);
+    return setCookie(reply({resetAuthorized:true}),proof,grant,300);
   }
   delete a.challenge;
   a.sessions=[];

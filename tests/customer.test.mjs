@@ -148,7 +148,7 @@ test('Inbox proof is bound to the browser, purpose and session and cannot be rep
   const cookies=session+'; '+proof;
   assert.equal((await request('verify',{email,code},session)).status,400);
   assert.equal((await request('verify',{email,code:'00000000'},cookies)).status,400);
-  assert.equal((await request('reset',{email,code,password},cookies)).status,400);
+  assert.equal((await request('reset',{email,code,password},cookies)).status,403);
   const result=await request('verify',{email,code},cookies);
   verified=cookie(result);
   assert.equal((await result.json()).profile.verified,true);
@@ -229,12 +229,27 @@ test('Reset with a native Odoo code rotates sessions, with no duplicate send',as
     assert.deepEqual(submitted,['[guo-customer-odoo] mail.template/send_mail accepted']);
     assert.equal(calls.filter(c=>c.path==='mail.template/send_mail').length,2);
     const proof=cookie(r,'proof');
-    const recovery=await request('reset',{email,password:'replacement-example',code},proof);
+    assert.equal((await request('reset',{email,password,code},proof)).status,403);
+    assert.equal((await request('reset-verify',{email,code})).status,400);
+    assert.equal((await request('reset-verify',{email,code:'00000000'},proof)).status,400);
+    const confirmed=await request('reset-verify',{email,code},proof);
+    assert.deepEqual(await confirmed.json(),{resetAuthorized:true});
+    assert.equal(cookie(confirmed),undefined);
+    assert.equal((await (await read(verified)).json()).profile.email,email);
+    const grant=cookie(confirmed,'proof');
+    assert.ok(grant&&grant!==proof);
+    assert.match(confirmed.headers.get('set-cookie'),/HttpOnly; Secure; Path=\/; SameSite=Lax; Max-Age=300/);
+    assert.equal((await request('reset-verify',{email,code},proof)).status,400);
+    assert.equal((await request('reset',{email,password},proof)).status,403);
+    assert.equal((await request('reset',{email:'another@example.test',password},grant)).status,403);
+    assert.equal((await request('reset',{email,password:'short'},grant)).status,400);
+    const recovery=await request('reset',{email,password:'replacement-example'},grant);
+    assert.equal((await request('reset',{email,password},grant)).status,403);
     assert.equal(recovery.status,200);
     assert.equal((await read(verified,true)).status,401);
     assert.equal((await request('login',user)).status,401);
     assert.equal((await request('login',{email,password:'replacement-example'})).status,200);
-    assert.equal((await request('reset',{email,password,code},proof)).status,400);
+    assert.equal((await request('reset',{email,password,code},proof)).status,403);
   }finally{Date.now=original;console.info=info;}
 });
 test('Old versions cannot overwrite a newer profile',async()=>{
@@ -325,7 +340,7 @@ test('Change password retires old sessions and unused codes, keeps verified deta
   assert.notEqual(cookie(r),s);
   assert.deepEqual((await (await read(cookie(r))).json()).profile,profile);
   for(const stale of [s,old])assert.equal((await (await read(stale)).json()).profile,null);
-  assert.equal((await request('reset',{email,password,code},proof)).status,400);
+  assert.equal((await request('reset',{email,password,code},proof)).status,403);
   assert.equal((await login()).status,401);
   assert.equal((await request('login',{email,password:body.password})).status,200);
   assert.ok([...store.values()].every(x=>!x.value.includes(body.password)));
@@ -343,4 +358,17 @@ test('An unverified account stays unverified on change and repeated wrong passwo
   }
   assert.equal((await request('change-password',{currentPassword:body.password,password},cookie(r))).status,429);
   assert.equal((await request('login',{email,password:body.password})).status,429);
+});
+
+test('A verified reset expires after five minutes without changing the password',async()=>{
+  const original=Date.now;
+  try{
+    Date.now=()=>original()+1200000;
+    const challenge=await request('reset-send',{email});
+    const authorized=await request('reset-verify',{email,code},cookie(challenge,'proof'));
+    assert.equal(authorized.status,200);
+    Date.now=()=>original()+1501000;
+    assert.equal((await request('reset',{email,password},cookie(authorized,'proof'))).status,403);
+    assert.equal((await request('login',{email,password:'  valid-new-password  '})).status,200);
+  }finally{Date.now=original;}
 });
