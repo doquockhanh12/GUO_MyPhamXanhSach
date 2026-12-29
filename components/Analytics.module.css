@@ -54,13 +54,26 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 480px) {
+/* Reserve space for the fixed arrow using the actual viewport minus the scrollbar. */
+@media (max-width: 500px) {
   body:has(:global(.shop-footer)) .notice {
-    width: min(378px, calc(100vw - 84px));
+    width: min(378px, calc(100% - 86px));
   }
+}
+@media (max-width: 480px) {
   .notice {
     padding: 12px 14px;
     font-size: 12px;
+  }
+}
+
+/* Keep the footer links and project note reachable before a choice is made. */
+body:has(.notice) :global(.shop-project-note) {
+  padding-bottom: calc(182px + env(safe-area-inset-bottom));
+}
+@media (max-width: 350px) {
+  body:has(.notice) :global(.shop-project-note) {
+    padding-bottom: calc(208px + env(safe-area-inset-bottom));
   }
 }
 
