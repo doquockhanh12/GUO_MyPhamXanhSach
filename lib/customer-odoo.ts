@@ -4,16 +4,36 @@ import type {Profile, Purchases} from '@/lib/customer';
 
 // Only fixed server-side requests. Never accept a model, partner id, domain or URL
 // from the browser. No portal login or Odoo session is used by the customer.
+// Log only fixed operation names, an HTTP status and an allowlisted error class.
+// Odoo exception messages and request bodies can contain email addresses and OTPs.
+const errorTypes=new Set(['odoo.exceptions.AccessError','odoo.exceptions.AccessDenied',
+  'odoo.exceptions.UserError','odoo.exceptions.ValidationError','odoo.exceptions.MissingError',
+  'odoo.exceptions.MailDeliveryException','builtins.ValueError','builtins.TypeError',
+  'builtins.AttributeError','builtins.KeyError','smtplib.SMTPException']);
+function failureStage(model:string,method:string,reason:string,status?:number) {
+  console.warn('[guo-customer-odoo]',JSON.stringify({model,method,reason,status}));
+  return new Error('CRM unavailable');
+}
 async function call(model:string, method:string, params:object) {
   const api=odooApi(process.env.ODOO_CUSTOMER_API_KEY?.trim() || process.env.ODOO_API_KEY?.trim() || process.env.ODOO_PRICES_API_KEY?.trim());
-  if (!api) throw new Error('CRM unavailable');
-  const r=await fetch(new URL('/json/2/'+model+'/'+method,api.site),{
-    method:'POST',headers:api.headers,redirect:'error',cache:'no-store',
-    signal:AbortSignal.timeout(9000),body:JSON.stringify(params)
-  });
-  if(!r.ok) throw new Error('CRM unavailable');
-  const result=await r.json();
-  if(result?.error) throw new Error('CRM unavailable');
+  if (!api) throw failureStage(model,method,'configuration');
+  let r:Response;
+  try{
+    r=await fetch(new URL('/json/2/'+model+'/'+method,api.site),{
+      method:'POST',headers:api.headers,redirect:'error',cache:'no-store',
+      signal:AbortSignal.timeout(9000),body:JSON.stringify(params)
+    });
+  }catch(e){throw failureStage(model,method,e instanceof Error&&e.name==='TimeoutError'?'timeout':'transport');}
+  let result:any;
+  try{result=await r.json();}catch{throw failureStage(model,method,'invalid-response',r.status);}
+  if(!r.ok||result?.error){
+    const name=result?.name??result?.error?.data?.name;
+    const message=typeof result?.message==='string'?result.message:'';
+    // Fixed categories only; never log the original message or traceback.
+    const reason=errorTypes.has(name)?name:'remote-error';
+    const category=/invalid field/i.test(message)?'invalid-field':/unexpected keyword argument/i.test(message)?'invalid-argument':reason;
+    throw failureStage(model,method,category,r.status);
+  }
   return result;
 }
 export async function sendCustomerCode(email:string, code:string, reset:boolean) {
@@ -27,14 +47,14 @@ export async function sendCustomerCode(email:string, code:string, reset:boolean)
     auto_delete:true
   }]});
   const ids=Array.isArray(created)?created:[created];
-  if(ids.length!==1||!Number.isSafeInteger(ids[0])||ids[0]<=0)throw new Error('Mail unavailable');
+  if(ids.length!==1||!Number.isSafeInteger(ids[0])||ids[0]<=0)throw failureStage('mail.mail','create','invalid-id');
   // The mail is queued on create. Never create a duplicate on an ambiguous send.
   try{await call('mail.mail','send',{ids,raise_exception:true});}
   catch{
     // Only keep a challenge usable if the mail may already have been delivered
     // or the outgoing queue can still deliver it. Never create a second mail.
     const state=await read('mail.mail',[['id','=',ids[0]]],['state'],1);
-    if(state.length&&!['sent','outgoing'].includes(str(state[0].state)))throw new Error('Mail unavailable');
+    if(state.length&&!['sent','outgoing'].includes(str(state[0].state)))throw failureStage('mail.mail','send','delivery-failed');
   }
 }
 type Row=Record<string,unknown>;
