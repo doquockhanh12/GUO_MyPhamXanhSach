@@ -302,16 +302,33 @@ test('Track one GUO order through assignment, confirmation, split delivery and p
     assert.equal((await current()).orders[0].earned,undefined);
   }finally{contacts=before;flowFixture=undefined;}
 });
+test('Missing accounts stay at the email step without mail, OTP state or proof, and still count toward the send limit',async()=>{
+  const before=calls.length;
+  const accounts=()=>[...store].filter(([key])=>key.includes('/users/'));
+  const previous=accounts();
+  const send=()=>POST(new Request(api,{method:'POST',headers:{
+    origin,'content-type':'application/json','x-real-ip':'192.0.2.17'
+  },body:JSON.stringify({action:'reset-send',email:' Not-Registered@Example.test '})}));
+  for(let i=0;i<5;i++){
+    const result=await send();
+    assert.equal(result.status,400);
+    assert.deepEqual(await result.json(),{sent:false,error:'Email này chưa đăng ký với GUO.'});
+    assert.equal(result.headers.has('set-cookie'),false);
+    assert.match(result.headers.get('cache-control'),/no-store/);
+  }
+  assert.equal((await send()).status,429);
+  assert.equal(calls.length,before);
+  assert.deepEqual(accounts(),previous);
+});
 test('Reset with a native Odoo code rotates sessions, with no duplicate send',async()=>{
   const original=Date.now;
   const info=console.info,submitted=[];
   try{
     console.info=(...args)=>submitted.push(args.join(' '));
     Date.now=()=>original()+70000;
-    assert.equal((await request('reset-send',{email:'not-registered@example.test'})).status,200);
-    assert.deepEqual(submitted,[]);
-    const r=await request('reset-send',{email});
+    const r=await request('reset-send',{email:' '+email.toUpperCase()+' '});
     assert.equal(r.status,200);
+    assert.equal((await r.json()).sent,true);
     assert.deepEqual(submitted,['[guo-customer-odoo] mail.template/send_mail accepted']);
     assert.equal(calls.filter(c=>c.path==='mail.template/send_mail').length,2);
     const proof=cookie(r,'proof');

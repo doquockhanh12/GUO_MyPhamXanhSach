@@ -227,19 +227,22 @@ async function post(req:Request){
   const badCode=()=>failure('Mã không đúng hoặc hết hạn. Nhập mã trong cùng trình duyệt đã yêu cầu.');
   const a=saved?.data;
   if(isSend){
-    const nonce=hex();
-    const issuedAt=Date.now();
-    const sent=()=>setCookie(reply({sent:true,issuedAt}),proof,nonce,otpLifetimeSeconds);
-    if(!a||!saved)return sent();
+    // The mail limit above also applies to requests for unknown addresses.
+    if(!saved||!a){
+      if(purpose==='verify')return locked();
+      return reply({sent:false,error:'Email này chưa đăng ký với GUO.'},400);
+    }
     if(purpose==='verify'&&a.verified)return reply({profile:view(a)});
+    const issuedAt=Date.now();
     if(Number(a.lastSend)>issuedAt-otpResendSeconds*1000)return failure('Vui lòng chờ một phút trước khi gửi lại mã.',429);
+    const nonce=hex();
     const code=randomInt(10000000,100000000).toString();
     a.lastSend=issuedAt;
     a.challenge={purpose,expires:issuedAt+otpLifetimeSeconds*1000,tries:0,digest:hash(nonce+':'+purpose+':'+code)};
     await save(key,a,saved.etag);
     try{await sendCustomerCode(email,code,purpose==='reset');}
     catch{return failure('Không thể xác nhận việc gửi mã. Vui lòng kiểm tra hộp thư hoặc thử lại sau một phút.',503);}
-    return sent();
+    return setCookie(reply({sent:true,issuedAt}),proof,nonce,otpLifetimeSeconds);
   }
   const nonce=cookie(req,proof);
   const c=a?.challenge;

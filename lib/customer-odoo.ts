@@ -95,7 +95,6 @@ export async function sendCustomerCode(email:string, code:string, reset:boolean)
       body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực '+(otpLifetimeSeconds/60)+' phút kể từ lúc tạo. Nếu yêu cầu gửi lại, hãy dùng mã mới nhất. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>'}
   });
   if(!Number.isSafeInteger(mailId)||mailId<=0)throw failureStage('mail.template','send_mail','invalid-id');
-  // Reset requests for unknown addresses deliberately return the same public response.
   // Record only a successful submission. Never log the recipient, code or mail id.
   console.info('[guo-customer-odoo] mail.template/send_mail accepted');
 }

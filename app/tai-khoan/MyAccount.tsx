@@ -62,9 +62,9 @@ function Resend({left,busy,resend}:{left:number;busy:boolean;resend:()=>void}){
 type RecoveryProps={
   step:RecoveryMode; email:string; busy:boolean; error:string; sentAt:number;
   update?:(value:string)=>void; submit:(event:FormEvent<HTMLFormElement>,action:string)=>void;
-  restart:()=>void; resend:()=>void; back:()=>void;
+  restart:()=>void; resend:()=>void; back:()=>void; register?:()=>void;
 };
-function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend,back}:RecoveryProps){
+function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend,back,register}:RecoveryProps){
   const index=recoverySteps.indexOf(step);
   const start=step==="reset-send",verify=step==="reset-verify";
   const timer=useOtpTimer(verify?sentAt:0);
@@ -85,14 +85,23 @@ function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend
         {update&&<button type="button" className={s.link} onClick={restart} disabled={busy}>Đổi email</button>}
       </div>}
     </div>
-    {start?<label>Email<input type="email" required name="email" maxLength={254} autoComplete="username" value={email} onChange={e=>update?.(e.target.value)} readOnly={!update} placeholder="ban@example.com"/></label>
+    {start?<div className={s.field}>
+      <label>Email<input type="email" required name="email" maxLength={254} autoComplete="username" value={email}
+        onChange={e=>update?.(e.target.value)} readOnly={!update||busy} placeholder="ban@example.com"
+        aria-describedby={error?"recovery-email-error":undefined}/></label>
+      {error&&<p id="recovery-email-error" role="alert" className={s.alert}>{error}</p>}
+    </div>
       :verify?<VerificationCode key={sentAt} timer={timer} invalid={!!error}/>
       :<><input type="hidden" name="username" autoComplete="username" value={email}/><Password changing/><Password repeat changing/></>}
-    {error&&<p role="alert" className={s.alert}>{error}</p>}
+    {!start&&error&&<p role="alert" className={s.alert}>{error}</p>}
     <div className={s.actions}>
       <button type="submit" className="guo-primary" disabled={busy||expired}>
         {busy?"Đang xử lý…":labels[step]}<ArrowRight size={20} aria-hidden/>
       </button>
+      {start&&register&&<div className={s.resend}>
+        <span>Chưa có tài khoản?</span>
+        <button type="button" className={s.link} onClick={register} disabled={busy}>Đăng ký ngay</button>
+      </div>}
       {verify&&<Resend left={timer.resendIn} busy={busy} resend={resend}/>}
       {step==="reset"&&<button className={s.link} type="button" onClick={restart} disabled={busy}>Xác minh lại email</button>}
     </div>
@@ -213,6 +222,11 @@ export default function MyAccount(){
     const requestedAt=Date.now();
     const result=await customerRequest({action,...values,email:profile?.email||values.email||email});
     wait(false);
+    if(action==="reset-send"&&result.sent===false){
+      // A previously registered account can also disappear before a resend.
+      setSentAt(0);
+      if(profile)recoverWithCode("reset-send");else change("reset-send");
+    }
     if(result.error){fail(result.error);return;}
     if(result.resetAuthorized){
       if(profile)recoverWithCode("reset");else change("reset");
@@ -269,7 +283,8 @@ export default function MyAccount(){
     <section className={reset?s.access+" "+s.resetAccess:s.access}>
       <div className={s.visual} aria-hidden="true"/>
       <div className={s.entry}>
-        {reset?<RecoveryForm {...recoveryProps} step={mode} email={email} update={address}
+        {reset?<RecoveryForm {...recoveryProps} step={mode} email={email}
+          update={value=>{address(value);fail("");}} register={()=>switchMode("register")}
           restart={()=>switchMode("reset-send")} back={()=>switchMode("login")}/>:<>
           <small className={s.kicker}>{checkout?"TIẾP TỤC ĐẶT HÀNG":"TÀI KHOẢN GUO"}</small>
           <h1>{mode==="login"?"Đăng nhập GUO":"Đăng ký tài khoản"}</h1>
