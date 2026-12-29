@@ -33,6 +33,7 @@ process.env.ODOO_CUSTOMER_API_KEY='test-only';
 const {store}=await import('@vercel/blob');
 const {GET,POST}=await import('../app/api/customer/route.ts');
 const {load,save,Conflict}=await import('../lib/customer-store.ts');
+const {sendCustomerCode}=await import('../lib/customer-odoo.ts');
 hooks.deregister();
 const origin='https://guo.example.test', api=origin+'/api/customer';
 const email='same.admin@example.test', password='test-only-unique-password', admin='session_id=mock-odoo-admin';
@@ -41,20 +42,23 @@ const cookie=(r,kind='customer')=>r.headers.getSetCookie().find(s=>s.startsWith(
 const request=(action,body={},cookies=admin,source=origin)=>POST(new Request(api,{method:'POST',headers:{origin:source,cookie:cookies,'content-type':'application/json'},body:JSON.stringify({action,...body})}));
 const read=(cookies=admin,history=false)=>GET(new Request(api+(history?'?view=history':''),{headers:{cookie:cookies}}));
 const calls=[];
-let code,contacts=[],mailState='ok';
+let code,contacts=[],mailState='ok',createFailure=false;
 globalThis.fetch=async (url,opts)=>{
   assert.equal(url.origin,'https://crm.example.test');
   assert.equal(opts.headers.get('authorization'),'Bearer test-only');
   const data=JSON.parse(opts.body);
   const path=url.pathname.slice('/json/2/'.length);
   calls.push({path,data});
-  if(path==='res.company/search_read')return Response.json([{email_formatted:'GUO <sales@example.test>'}]);
+  if(path==='mail.mail/default_get'){assert.deepEqual(data.fields_list,['email_from']);return Response.json({email_from:'GUO <notifications@example.test>'});}
   if(path==='mail.mail/create'){
     assert.equal(data.vals_list[0].email_to,email);
+    assert.equal(data.vals_list[0].email_from,'GUO <notifications@example.test>');
     assert.equal(data.vals_list[0].auto_delete,true);
     code=data.vals_list[0].body_html.match(/<strong>(\d{8})<\/strong>/)[1];
+    if(createFailure)return Response.json({error:{data:{name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code}}},{status:500});
     return Response.json([111]);
   }
+  if(path==='mail.mail/has_access'){assert.deepEqual(data,{ids:[],operation:'create'});return Response.json(false);}
   if(path==='mail.mail/send')return mailState==='ok'?Response.json(true):new Response(null,{status:503});
   if(path==='mail.mail/search_read')return Response.json([{state:mailState}]);
   if(path==='res.partner/search_read'){
@@ -170,4 +174,16 @@ test('Old versions cannot overwrite a newer profile',async()=>{
   await save('sample',{version:2},old.etag);
   await assert.rejects(save('sample',{version:3},old.etag),Conflict);
   assert.equal((await load('sample')).data.version,2);
+});
+
+test('Failed mail creation never retries a write and logs only safe categories',async()=>{
+  const warn=console.warn,logs=[],before=calls.length;
+  try{
+    createFailure=true;console.warn=(...args)=>logs.push(args.join(' '));
+    await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
+    assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.mail/default_get','mail.mail/create','mail.mail/has_access']);
+    assert.match(logs.join(' '),/access-denied/);
+    assert.match(logs.join(' '),/create-denied/);
+    assert.doesNotMatch(logs.join(' '),/same\.admin@example\.test|12345678|test-only/);
+  }finally{createFailure=false;console.warn=warn;}
 });

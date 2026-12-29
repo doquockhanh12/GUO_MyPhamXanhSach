@@ -8,8 +8,27 @@ import type {Profile, Purchases} from '@/lib/customer';
 // Odoo exception messages and request bodies can contain email addresses and OTPs.
 const errorTypes=new Set(['odoo.exceptions.AccessError','odoo.exceptions.AccessDenied',
   'odoo.exceptions.UserError','odoo.exceptions.ValidationError','odoo.exceptions.MissingError',
-  'odoo.exceptions.MailDeliveryException','builtins.ValueError','builtins.TypeError',
-  'builtins.AttributeError','builtins.KeyError','smtplib.SMTPException']);
+  'odoo.addons.base.models.ir_mail_server.MailDeliveryException','odoo.exceptions.MailDeliveryException',
+  'builtins.ValueError','builtins.TypeError','builtins.AttributeError','builtins.KeyError',
+  'builtins.AssertionError','builtins.RuntimeError','smtplib.SMTPException',
+  'psycopg2.errors.NotNullViolation','psycopg2.errors.CheckViolation','psycopg2.errors.ForeignKeyViolation',
+  'AccessError','AccessDenied','UserError','ValidationError','ValueError','TypeError','AttributeError','KeyError']);
+function classifyError(result:any) {
+  const names=[result?.name,result?.error?.name,result?.error?.data?.name,result?.data?.name,result?.type];
+  const reason=names.find(n=>errorTypes.has(n))||'remote-error';
+  const message=[result?.message,result?.error?.message,result?.error?.data?.message,result?.data?.message,result?.detail,result?.error]
+    .filter(v=>typeof v==='string').join(' ').slice(0,12000);
+  const categories:[RegExp,string][]=[
+    [/invalid field|unknown field|field .* does not exist/i,'invalid-field'],
+    [/unexpected keyword argument|missing .*required .*argument|invalid argument/i,'invalid-argument'],
+    [/access denied|access error|not authorized|not allowed|permission|quyền truy cập/i,'access-denied'],
+    [/not.null|mandatory field|required field|missing required|trường bắt buộc/i,'required-field'],
+    [/email.from|sender address|invalid sender|missing sender/i,'sender-invalid'],
+    [/smtp|mail.delivery|mail server/i,'mail-delivery'],
+    [/unsupported|not implemented|not available|not exposed|unknown method/i,'unsupported-method']
+  ];
+  return categories.find(([re])=>re.test(message))?.[1]||reason;
+}
 function failureStage(model:string,method:string,reason:string,status?:number) {
   console.warn('[guo-customer-odoo]',JSON.stringify({model,method,reason,status}));
   return new Error('CRM unavailable');
@@ -27,26 +46,33 @@ async function call(model:string, method:string, params:object) {
   let result:any;
   try{result=await r.json();}catch{throw failureStage(model,method,'invalid-response',r.status);}
   if(!r.ok||result?.error){
-    const name=result?.name??result?.error?.data?.name;
-    const message=typeof result?.message==='string'?result.message:'';
-    // Fixed categories only; never log the original message or traceback.
-    const reason=errorTypes.has(name)?name:'remote-error';
-    const category=/invalid field/i.test(message)?'invalid-field':/unexpected keyword argument/i.test(message)?'invalid-argument':reason;
-    throw failureStage(model,method,category,r.status);
+    throw failureStage(model,method,classifyError(result),r.status);
   }
   return result;
 }
 export async function sendCustomerCode(email:string, code:string, reset:boolean) {
   const action=reset?'đặt lại mật khẩu':'xác minh email';
-  const companies=await read('res.company',[['active','=',true]],['email_formatted'],2,'id asc');
-  const sender=companies.length===1?str(companies[0].email_formatted):'';
-  const created=await call('mail.mail','create',{vals_list:[{
-    ...(sender&&sender.includes('@')?{email_from:sender}:{}),
+  // Match the working native Odoo email form: let the authenticated Odoo
+  // account and alias domain compute the sender, not the company contact email.
+  const defaults=await call('mail.mail','default_get',{fields_list:['email_from']});
+  const sender=typeof defaults?.email_from==='string'?defaults.email_from.trim():'';
+  if(!sender.includes('@'))throw failureStage('mail.mail','default_get','sender-invalid');
+  let created:any;
+  try{created=await call('mail.mail','create',{vals_list:[{
+    email_from:sender,
     email_to:email,subject:'GUO • Mã '+action,
     body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực 10 phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>',
     auto_delete:true
-  }]});
-  const ids=Array.isArray(created)?created:[created];
+  }]});}catch(error){
+    // Diagnose the API principal without broadening permissions or replaying a
+    // possibly committed write. The native UI user and the API key can differ.
+    try{
+      const canCreate=await call('mail.mail','has_access',{ids:[],operation:'create'});
+      console.warn('[guo-customer-odoo]',JSON.stringify({model:'mail.mail',method:'has_access',reason:canCreate===true?'create-allowed':canCreate===false?'create-denied':'unknown-access'}));
+    }catch{}
+    throw error;
+  }
+  const ids=Array.isArray(created)?created:Array.isArray(created?.ids)?created.ids:[created];
   if(ids.length!==1||!Number.isSafeInteger(ids[0])||ids[0]<=0)throw failureStage('mail.mail','create','invalid-id');
   // The mail is queued on create. Never create a duplicate on an ambiguous send.
   try{await call('mail.mail','send',{ids,raise_exception:true});}
