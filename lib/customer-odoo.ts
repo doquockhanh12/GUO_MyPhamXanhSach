@@ -1,4 +1,5 @@
 import 'server-only';
+import {syncBuyer,tagId} from '@/lib/customer-directory';
 import {odooApi} from '@/lib/odoo';
 import type {Profile, Purchases} from '@/lib/customer';
 
@@ -60,6 +61,13 @@ async function call(model:string, method:string, params:object) {
     throw failureStage(model,method,classifyError(result),r.status);
   }
   return result;
+}
+// This operation does not grant an Odoo login or read history.
+export async function linkCustomer(profile:Profile){
+  if(!process.env.ODOO_CUSTOMER_API_KEY?.trim())throw Error('Directory not configured');
+  const tag=await tagId(call);
+  if(!tag)throw Error('Directory not configured');
+  return syncBuyer(call,tag,profile);
 }
 // Dedicated native Odoo template. Keep it unlinked to customer records, with
 // no default To/CC partners or attachments. The OTP is generated only here.

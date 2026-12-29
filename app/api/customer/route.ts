@@ -1,6 +1,7 @@
 import {createHash,randomBytes,randomInt,scrypt,timingSafeEqual} from 'node:crypto';
 import {validCustomerEmail} from '@/lib/customer-email';
 import {load,save,Conflict,type Account} from '@/lib/customer-store';
+import {queueCustomerSync} from '@/lib/customer-reconcile';
 import {purchases,sendCustomerCode} from '@/lib/customer-odoo';
 import type {CustomerResponse,Profile} from '@/lib/customer';
 
@@ -65,6 +66,7 @@ async function signIn(a:Account,etag?:string){
   a.sessions=[...a.sessions.filter(s=>s.until>Date.now()).slice(-3),{digest:hash(token),until:Date.now()+duration*1000}];
   a.failures=0;
   await save('users/'+id,a,etag);
+  queueCustomerSync(a.email);
   return setCookie(reply({profile:view(a)}),sid,id+'.'+token,duration);
 }
 async function rateLimit(req:Request,bucket:string,limit:number){
@@ -90,6 +92,7 @@ export async function GET(req:Request){
       try{return reply({history:await purchases(view(current.data))});}
       catch{return failure('Chưa tải được đơn hàng và Lá. Hãy thử lại sau.',503);}
     }
+    if(current)queueCustomerSync(current.data.email);
     return reply({profile:current?view(current.data):null});
   }catch(e){return handleError(e);}
 }
@@ -145,6 +148,7 @@ async function post(req:Request){
     if(!values)return failure('Kiểm tra họ tên, số điện thoại Việt Nam và địa chỉ giao hàng.');
     Object.assign(current.data,values);
     await save(current.key,current.data,current.etag);
+    queueCustomerSync(current.data.email);
     return reply({profile:view(current.data)});
   }
   if(!['register','login','verify-send','verify','reset-send','reset-verify','reset'].includes(action))return failure('Yêu cầu không hợp lệ.');

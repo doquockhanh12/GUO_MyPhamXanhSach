@@ -21,6 +21,7 @@ export async function put(k,value,opts){
 }`;
 const hooks=registerHooks({
   resolve(name,c,next){
+    if(name==='next/server')return {url:'data:text/javascript,export function after(){throw Error("Unexpected preview sync")}',shortCircuit:true};
     if(name==='server-only')return {url:'data:text/javascript,export default {}',shortCircuit:true};
     if(name==='@vercel/blob')return {url:'data:text/javascript,'+encodeURIComponent(mock),shortCircuit:true};
     if(name.startsWith('@/lib/'))return next(new URL('../'+name.slice(2)+'.ts',import.meta.url).href,c);
