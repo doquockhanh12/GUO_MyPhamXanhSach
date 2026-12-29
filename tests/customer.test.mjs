@@ -49,10 +49,11 @@ globalThis.fetch=async (url,opts)=>{
   const data=JSON.parse(opts.body);
   const path=url.pathname.slice('/json/2/'.length);
   calls.push({path,data});
-  if(path==='mail.mail/default_get'){assert.deepEqual(data.fields_list,['email_from']);return Response.json({email_from:'GUO <notifications@example.test>'});}
+  if(path==='mail.mail/default_get'){assert.deepEqual(data.fields,['email_from']);return Response.json({email_from:'GUO <notifications@example.test>'});}
   if(path==='mail.mail/create'){
     assert.equal(data.vals_list[0].email_to,email);
     assert.equal(data.vals_list[0].email_from,'GUO <notifications@example.test>');
+    assert.equal(data.vals_list[0].message_type,'email_outgoing');
     assert.equal(data.vals_list[0].auto_delete,true);
     code=data.vals_list[0].body_html.match(/<strong>(\d{8})<\/strong>/)[1];
     if(createFailure)return Response.json({error:{data:{name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code}}},{status:500});

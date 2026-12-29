@@ -54,12 +54,12 @@ export async function sendCustomerCode(email:string, code:string, reset:boolean)
   const action=reset?'đặt lại mật khẩu':'xác minh email';
   // Match the working native Odoo email form: let the authenticated Odoo
   // account and alias domain compute the sender, not the company contact email.
-  const defaults=await call('mail.mail','default_get',{fields_list:['email_from']});
+  const defaults=await call('mail.mail','default_get',{fields:['email_from']});
   const sender=typeof defaults?.email_from==='string'?defaults.email_from.trim():'';
   if(!sender.includes('@'))throw failureStage('mail.mail','default_get','sender-invalid');
   let created:any;
   try{created=await call('mail.mail','create',{vals_list:[{
-    email_from:sender,
+    email_from:sender,message_type:'email_outgoing',
     email_to:email,subject:'GUO • Mã '+action,
     body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực 10 phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>',
     auto_delete:true
