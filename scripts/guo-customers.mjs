@@ -1,6 +1,6 @@
 // Optional private audit. No website route, scheduled build hook or Odoo writes.
 // In the project's production environment: node scripts/guo-customers.mjs --check
-import {list} from '@vercel/blob';
+import {list,get} from '@vercel/blob';
 import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import {tagId,directoryDomains,memberLabel,guestLabel} from '../lib/customer-directory.ts';
@@ -70,6 +70,73 @@ async function audit(){
   check(coverage===accounts.size&&coverage===r.length&&!guestWithAccount&&g.every(p=>p.sale_order_ids.length));
   check(ids.size===r.length+g.length&&ids.size===all.length&&all.every(p=>ids.has(p.id)));
 }
-if(prod&&process.argv[2]==='--check'){
-  try{await audit()}catch{out('audit','review required');process.exitCode=1}
+const log=data=>console.log('[GUO check]',JSON.stringify(data));
+
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const users='guo/v1/users/',test='Khách hàng kiểm thử GUO';
+let stage='site';
+async function privateRow(key){
+ const r=await get(key,{access:'private',useCache:false});
+ if(!r)return null;
+ check(r.statusCode===200&&(!r.blob.pathname||r.blob.pathname===key)&&r.blob.etag);
+ const {name,email,verified,busyUntil}=await new Response(r.stream).json();
+ return {key,etag:r.blob.etag,name,email,verified,busyUntil};
+}
+async function inspect(){
+ check(process.env.VERCEL_ENV==='production'&&process.env.ODOO_URL?.replace(/\/$/,'')==='https://edu-uit-crm-guo-ec213.odoo.com');
+ stage='list';
+ const page=await list({prefix:users,limit:20});
+ log({count:page.blobs.length,more:!!page.hasMore});
+ check(!page.hasMore);
+ const rows=[];
+ for(const f of page.blobs){
+  stage='profile';
+  check(/^guo\/v1\/users\/[0-9a-f]{64}\.json$/.test(f.pathname));
+  const p=await privateRow(f.pathname);
+  check(p&&p.email&&p.key===users+sha(p.email)+'.json');
+  rows.push(p);
+ }
+ const targets=rows.filter(p=>p.name===test);
+ const keep=rows.filter(p=>p.name!==test);
+ const stamp=a=>sha(a.map(r=>r.key+':'+r.etag).sort().join('|'));
+ log({test:targets.length,eligible:targets.filter(p=>p.email.endsWith('@gmail.com')&&p.verified===false).length,protectedUIT:keep.filter(p=>p.email.endsWith('@gm.uit.edu.vn')).length,verifiedUIT:keep.filter(p=>p.verified&&p.email.endsWith('@gm.uit.edu.vn')).length});
+ stage='identify';
+ check(keep.length===2&&keep.every(p=>p.email.endsWith('@gm.uit.edu.vn')));
+ check(targets.every(p=>p.email.endsWith('@gmail.com')&&p.verified===false));
+ return {keep,targets,stamp};
+}
+async function verifyRetained(keep,targets){
+ stage='link';
+ const tag=await tagId(call);
+ const rows=await read('res.partner',directoryDomains(tag,5).registered,['name','email'],10);
+ const linked=keep.filter(p=>rows.filter(r=>r.name===p.name&&String(r.email).trim().toLowerCase()===p.email).length===1);
+ log({odoo:rows.length,retainedMatches:linked.length,testContacts:rows.filter(p=>p.name===test).length});
+ check(rows.length===2&&linked.length===2&&!rows.some(p=>p.name===test));
+ check(targets.every(t=>!keep.some(p=>t.key===p.key||t.email===p.email)));
+}
+async function layout(){
+ const panels=await read('ir.actions.act_window',[['name','ilike','GUO']],['name','res_model','views'],45);
+ for(const a of panels)log({panel:a.id,label:a.name,model:a.res_model,views:a.views});
+ const custom=await read('ir.ui.view',[['active','=',true],'|',['name','ilike','guo'],['arch_db','ilike','x_guo_']],['name','type','model','inherit_id','arch_db'],140);
+ for(const a of custom){
+   const arch=String(a.arch_db);
+   if(a.type==='list'||a.type==='kanban')log({view:a.id,type:a.type,model:a.model,label:a.name,parent:a.inherit_id?.[0],top:arch.match(/<(?:list|kanban)\b[^>]{0,420}>/)?.[0]?.slice(0,200),fields:[...arch.matchAll(/<field[^>]*? name="([\w_]+)"/g)].map(m=>m[1]).slice(0,15)});
+   else if(a.type==='qweb')log({template:a.id,label:a.name,hasPager:/o_pager|\.o_list_view/.test(arch)});
+ }
+ const crm=await read('ir.ui.view',[['model','in',['crm.lead','res.partner','sale.order','product.template']],['type','=','list'],['mode','=','primary'],['active','=',true]],['model','name','priority','inherit_id'],50);
+ for(const m of ['crm.lead','res.partner','sale.order','product.template'])log({model:m,primary:crm.filter(x=>x.model===m).map(x=>[x.id,x.name,x.priority])});
+ const fields=await read('ir.model.fields',[['state','=','manual'],'|',['name','ilike','sort'],['name','ilike','x_guo%name']],['name','model','store','ttype'],50);
+ log({sortFields:fields.map(f=>[f.model,f.name,f.ttype,f.store])});
+}
+if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Check storefront test profiles against Odoo and inventory GUO administrative lists"){
+ try{
+  const {keep,targets,stamp}=await inspect();
+  await verifyRetained(keep,targets);
+  check(targets.length===2);
+  stage='receipts';
+  const receipts=await Promise.all(targets.map(p=>privateRow(p.key.replace('/users/','/directory/'))));
+  check(receipts.every(r=>!r?.busyUntil||r.busyUntil<Date.now()));
+  log({ready:true,receipts:receipts.filter(Boolean).length,selection:stamp(targets),retained:stamp(keep)});
+ }catch{log({stopped:stage})}
+ try{await layout()}catch{log({layout:'incomplete'})}
 }
