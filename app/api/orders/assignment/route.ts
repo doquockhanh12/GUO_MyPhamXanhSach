@@ -32,17 +32,21 @@ export async function GET(request: Request) {
     const sales = await rpc('res.users/has_group',{ids:[uid],group_ext_id:'sales_team.group_sale_salesman'});
     if (sales!==true) return response({error:'FORBIDDEN'},403);
     const rows = await rpc('sale.order/search_read',{
-      domain:[['x_guo_web_ref','=',ref]],fields:['name','user_id','state','x_guo_web_ref'],limit:2,
+      domain:[['x_guo_web_ref','=',ref]],fields:['name','user_id','x_guo_dispatched_id','state','x_guo_web_ref'],limit:2,
     });
     if (!Array.isArray(rows)) throw new Error('ODOO');
     if (rows.length===0) return response({error:'NOT_FOUND'},404);
     if (rows.length!==1 || rows[0].x_guo_web_ref!==ref) return response({error:'AMBIGUOUS'},409);
-    const {user_id: staff,name,state}=rows[0];
-    if (staff!==false && (!Array.isArray(staff) || !Number.isSafeInteger(staff[0]) || typeof staff[1]!=='string')) throw new Error('ODOO');
-    if (staff===false || staff[0]!==uid) {
+    // Draft orders initially belong to the sales manager. Only a dispatch
+    // performed by the GUO action makes a salesperson the actual recipient.
+    const {user_id: owner,x_guo_dispatched_id: staff,name,state}=rows[0];
+    if (staff!==false && (!Array.isArray(staff) || !Number.isSafeInteger(staff[0]) || staff[0]<1 || typeof staff[1]!=='string')) throw new Error('ODOO');
+    const aligned=staff!==false && Array.isArray(owner) && owner[0]===staff[0];
+    if (!aligned || staff[0]!==uid) {
       const manager = await rpc('res.users/has_group',{ids:[uid],group_ext_id:'sales_team.group_sale_manager'});
       if (manager!==true) return response({error:'NOT_FOUND'},404);
     }
+    if (staff!==false && !aligned) return response({error:'ASSIGNMENT_MISMATCH'},409);
     return response({reference:ref,quotation:name,state,assignedTo:staff ? {id:staff[0],name:staff[1]}:null},200);
   } catch (err) {
     if (err instanceof Error && err.message==='AUTH') return response({error:'UNAUTHORIZED'},401);
