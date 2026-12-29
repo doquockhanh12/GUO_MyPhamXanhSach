@@ -6,11 +6,11 @@ const ok=(b,label)=>{if(!b)throw Error(label)};
 const hash=v=>createHash('sha256').update(v.trim()).digest('hex');
 const ctx={lang:'vi_VN',active_test:false};
 const guard=process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='production'&&process.env.VERCEL_GIT_COMMIT_REF==='main'
-  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Verify receipt lookups and keep the internal request key out of future sales labels"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
+  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Match the default CRM search to GUO order numbers without changing other pipelines"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
   &&process.env.ODOO_CUSTOMER_API_KEY?.trim()&&process.argv[2]==='--review-orders';
 async function rpc(model,method,params,retry=true){
   const readOnly=['search_read','get_view','search_count'].includes(method);
-  if(!readOnly&&!(model==='ir.actions.server'&&method==='write'&&params.ids.length===1&&params.ids[0]===784&&Object.keys(params.vals).join()==='code'))throw Error('scope');
+  if(!readOnly&&!(model==='ir.ui.view'&&method==='write'&&params.ids.length===1&&params.ids[0]===3107&&Object.keys(params.vals).join()==='arch_db'))throw Error('scope');
   await pause(345);
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+process.env.ODOO_CUSTOMER_API_KEY.trim()};
   if(process.env.ODOO_DB)headers['X-Odoo-Database']=process.env.ODOO_DB;
@@ -36,71 +36,32 @@ const inspect=async()=>{
  const ss=await read('ir.actions.server',[['state','=','code'],'|',['code','ilike','x_guo_web_ref'],['code','ilike','x_guo_order_id']],['code','model_name'],60);
  for(const a of ss)log('action',[a.id,a.model_name,hash(a.code),a.code.split('\n').length,['ref=','o.name','order.name','lead.name','x_guo_web_ref','x_guo_order_id','action_confirm','send_after_commit','activity_schedule'].filter(p=>a.code.includes(p))]);
 };
-const field="x_guo_order_no";const verifyNumbers=async()=>{
- const orders=await read('sale.order',codeDomain,orderFields,2000);
- ok(orders.length>0&&orders.every(o=>/^S\d{5,15}$/.test(o.name))&&new Set(orders.map(v=>v.name)).size===orders.length,'invalid order name');
- const byId=new Map(orders.map(o=>[o.id,o.name]));
- const sales=orders.map(o=>o.id);
- const crm=await read('crm.lead',[['x_guo_order_id','in',sales]],[field,'x_guo_order_id'],2000);
- const stock=await read('stock.picking',[['sale_id','in',sales],['picking_type_code','=','outgoing']],[field,'sale_id','origin'],2000);
- const other=await read('stock.picking',[['sale_id','not in',sales]],[field],2000);
- log('match',{orders:orders.length,crm:crm.length,out:stock.length,others:other.length});
- ok(crm.length===orders.filter(o=>o.opportunity_id).length&&crm.every(r=>r[field]===byId.get(r.x_guo_order_id[0])),'check crm');
- ok(stock.length&&stock.every(r=>r[field]===byId.get(r.sale_id[0]))&&other.every(r=>!r[field]),'check deliveries');
-}
-
-const readCheck=async()=>{
- const original=await read('sale.order',codeDomain,[...orderFields,'x_guo_confirm_email','amount_total','delivery_status','x_guo_care_id','write_date'],100);
- const samples=original.filter(o=>o.x_guo_confirm_email);
- const {registerHooks}=await import('node:module');
- const hooks=registerHooks({resolve(spec,context,next){
-   if(spec==='server-only')return {shortCircuit:true,url:'data:text/javascript,export default {}'};
-   return next(spec,context);
- }});
- const {receiptNumber}=await import('../lib/odoo.ts');
- hooks.deregister();
- let receipts=0;
- for(const o of samples){
-   await pause(390);
-   const number=await receiptNumber(o.x_guo_web_ref,o.x_guo_confirm_email);
-   if(number===o.name)receipts++;
- }
- const mismatch=await receiptNumber(samples[0].x_guo_web_ref,'no-order-link@example.invalid');
- log('receipt comparison',{orders:original.length,available:samples.length,receipts,unrelated:mismatch===null});
- ok(mismatch===null&&receipts===samples.length,'check reference');
- const refreshed=await read('sale.order',codeDomain,[...orderFields,'x_guo_confirm_email','amount_total','delivery_status','x_guo_care_id','write_date'],100);
- ok(JSON.stringify(original)===JSON.stringify(refreshed),'live sales changed');
- log('sale records unchanged during checks',true);
-}
-const adjust=async()=>{
- const [h,newHash,repl]=["4fc0e7be6a8a620fd96c6dac30a9887cc52e089964470fc15a7deb4e20b916d6", "ad95a3687184d250756b3e9ca84a56bf987093b9dd2dc2184514f065a9115f54", [["('client_order_ref','=like',prefix+'%')", "('x_guo_web_ref','=like',prefix+'%')"], ["'client_order_ref':ref,'origin':ref", "'origin':ref"]]];
- const deps=await read('base.automation',[['active','=',true],['id','in',[2,3,4,5,6,15]]],['filter_domain','filter_pre_domain','action_server_ids']);
- const delivery=deps.find(r=>r.id===5);
- ok(delivery.action_server_ids.includes(786),'rule target');
- const domain=delivery.filter_domain.replace(/\s+/g,'').replaceAll('"',"'");
- log('eligibility',domain.replace(/[^\[\]()\w=.!,'%|-]+/g,'').slice(0,350));
- const other=deps.filter(r=>r.id!==5&&r.id!==15);
- ok(other.length===4&&!other.some(r=>(r.filter_domain+r.filter_pre_domain).includes('client_order_ref')),'reference dependency');
- const wc=deps.find(r=>r.id===15);
- ok(wc.filter_domain.includes('WC-'),'WC dependency');
- const web="('sale_id.x_guo_web_ref','!=',False)";
- const historic="('sale_id.client_order_ref','=like','WC-%')";
- const validOr=domain.includes("'|',"+web+","+historic)||domain.includes("'|',"+historic+","+web);
- if(!validOr){log('preserved reference',true);return}
- const [r]=await read('ir.actions.server',[['id','=',784]],['code']);
- if(hash(r.code)===newHash)return;
- ok(hash(r.code)===h,'concurrent change');
- let body=r.code;
- for(const [a,b] of repl)body=body.replace(a,b);
- ok(hash(body)===newHash,'new action');
- await rpc('ir.actions.server','write',{ids:[784],vals:{code:body}});
- const [current]=await read('ir.actions.server',[['id','=',784]],['code']);
- ok(hash(current.code)===newHash,'new action persisted');
- log('short order titles for future sales',true);
-}
 async function main(){
- await readCheck();
- await verifyNumbers();
- await adjust();
+ const m='crm.lead',id=3107;
+ const [a]=await read('ir.actions.act_window',[['id','=',793]],['search_view_id','res_model','domain','views']);
+ ok(a.res_model===m&&a.search_view_id[0]===id&&a.domain.includes('x_guo_order_id'),'action mismatch');
+ const [s]=await read('ir.ui.view',[['id','=',id]],['model','arch_db','name','mode','active','inherit_id']);
+ const routes=await read('ir.actions.act_window',[['search_view_id','=',id]],['id']);
+ ok(routes.length===1&&routes[0].id===793,'shared search');
+ ok(s.model===m&&s.mode==='primary'&&s.name==='guo.ec213.order.number.search'&&s.inherit_id[0]===2397&&s.active&&s.arch_db.includes('x_guo_order_id.name'),'view mismatch');
+ const before=(await view(m,'search',id)).arch;
+ const root=(await view(m,'search',2397)).arch;
+ const getFirst=xml=>xml.match(/<field [^>]*>/g)?.[0]||'';
+ log('first',getFirst(before).slice(0,180));
+ const base=getFirst(root),domain=base.match(/filter_domain="([^"]+)"/)?.[1]?.trim();
+ ok(base.includes('name="name"')&&domain?.startsWith('[')&&domain.endsWith(']')&&!domain.includes('x_guo_order_id'),'base filter');
+ const more=['x_guo_order_id.name','x_guo_order_id.x_guo_web_ref','x_guo_buyer_name','x_guo_buyer_email','phone'];
+ const filter='['+"'|', ".repeat(more.length)+more.map(k=>"('"+k+"', 'ilike', self), ").join('')+domain.slice(1);
+ const arch_db='<xpath expr="//search/field[@name=\'name\']" position="attributes"><attribute name="string">Đơn hàng</attribute><attribute name="filter_domain">'+filter+'</attribute></xpath>';
+ const params={ids:[id],vals:{arch_db},context:{lang:'en_US'}};
+ if(!getFirst(before).includes('x_guo_order_id.name')||getFirst(before).includes('x_guo_order_no')){
+   await rpc('ir.ui.view','write',params);
+ }
+ const vi=(await view(m,'search',id)).arch;
+ const base2=(await view(m,'search',2397)).arch;
+ log('filter active',[getFirst(vi).slice(0,240),root===base2]);
+ ok(getFirst(vi).includes('x_guo_order_id.name')&&getFirst(vi).includes('x_guo_order_id.x_guo_web_ref')&&getFirst(vi).includes('partner_id')&&root===base2,'final view');
+ const applied=await read('ir.actions.server',[['id','in',[784,785,786,788,891,892]]],['code']);
+ log('final action hashes',applied.map(a=>[a.id,hash(a.code).slice(0,14)]));
 }
 if(guard){try{await main();log('finished',true)}catch(e){log('stopped',/^[a-zA-Z0-9 ._-]{1,80}$/.test(e.message)?e.message:'review')}}
