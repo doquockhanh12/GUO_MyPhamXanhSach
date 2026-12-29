@@ -1,8 +1,9 @@
 "use client";
 import {useState,useEffect,type FormEvent} from "react";
-import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,Package,RefreshCw,Ticket,UserRound} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,Package,RefreshCw,Ticket,UserRound} from "lucide-react";
 import {customerRequest,listenSession,notifySession} from "@/components/Customer";
 import type {Profile,Purchases} from "@/lib/customer";
+import VerificationCode from "./VerificationCode";
 import s from "./account.module.css";
 
 type RecoveryMode="reset-send"|"reset-verify"|"reset";
@@ -25,16 +26,62 @@ function Password({repeat=false,login=false,current=false,changing=false}:{repea
 function Code(){
   return <label>Mã xác minh<input name="code" required pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" inputMode="numeric" placeholder="8 chữ số trong email"/></label>;
 }
-function RecoveryFields({step,email,update}:{step:RecoveryMode;email:string;update?:(v:string)=>void}){
+const recoverySteps = ["reset-send","reset-verify","reset"] as const;
+function Resend({sentAt,busy,resend}:{sentAt:number;busy:boolean;resend:()=>void}){
+  const [now,setNow]=useState(()=>Date.now());
+  const left=Math.max(0,Math.ceil((sentAt+60000-now)/1000));
+  useEffect(()=>{
+    if(!left)return;
+    const tick=window.setTimeout(()=>setNow(Date.now()),1000);
+    return ()=>window.clearTimeout(tick);
+  },[left,sentAt]);
+  return <div className={s.resend}>
+    <span>Chưa nhận được mã?</span>
+    <button type="button" className={s.link} disabled={busy||left>0} onClick={resend}>
+      Gửi lại mã{left>0&&<span> ({left}s)</span>}
+    </button>
+  </div>;
+}
+
+type RecoveryProps={
+  step:RecoveryMode; email:string; busy:boolean; error:string; sentAt:number;
+  update?:(value:string)=>void; submit:(event:FormEvent<HTMLFormElement>,action:string)=>void;
+  restart:()=>void; resend:()=>void; back:()=>void;
+};
+function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend,back}:RecoveryProps){
+  const index=recoverySteps.indexOf(step);
   const start=step==="reset-send",verify=step==="reset-verify";
-  return <>
-    <div className={s.step}>
-      <span className={s.kicker}>BƯỚC {start?1:verify?2:3} / 3</span>
-      <p>{start?"Nhận mã xác minh qua email đã đăng ký với GUO.":verify?"Nhập mã gồm 8 chữ số gửi đến "+email+".":"Email đã được xác minh. Hãy đặt mật khẩu mới trong 5 phút."}</p>
+  const Heading=update?"h1":"h2";
+  return <form key={step} className={s.recovery} onSubmit={e=>submit(e,step)}>
+    <ol className={s.progress} aria-label="Các bước đặt lại mật khẩu">
+      {["Email","Xác minh","Mật khẩu"].map((label,i)=>
+        <li key={label} aria-current={i===index?"step":undefined} data-done={i<index}>
+          <span>{i<index?<Check size={17} strokeWidth={2.5} aria-label="Hoàn tất"/>:i+1}</span>{label}
+        </li>)}
+    </ol>
+    <div className={s.recoveryHead} aria-live="polite">
+      <Heading>{start?"Quên mật khẩu":verify?"Xác minh email":"Đặt mật khẩu mới"}</Heading>
+      <p>{start?"Nhập email đã đăng ký với GUO để nhận mã xác minh.":verify?"Nhập mã gồm 8 chữ số gửi đến":"Email đã được xác minh. Hãy đặt mật khẩu mới trong 5 phút."}</p>
+      {verify&&<div className={s.recipient}>
+        <strong>{email}</strong>
+        {update&&<button type="button" className={s.link} onClick={restart} disabled={busy}>Đổi email</button>}
+      </div>}
     </div>
-    {start?<label>Email<input type="email" name="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>update?.(e.target.value)} readOnly={!update} placeholder="ban@example.com"/></label>
-      :verify?<Code/>:<><input type="hidden" name="username" autoComplete="username" value={email}/><Password changing/><Password repeat changing/></>}
-  </>;
+    {start?<label>Email<input type="email" required name="email" maxLength={254} autoComplete="username" value={email} onChange={e=>update?.(e.target.value)} readOnly={!update} placeholder="ban@example.com"/></label>
+      :verify?<VerificationCode key={sentAt} invalid={!!error}/>
+      :<><input type="hidden" name="username" autoComplete="username" value={email}/><Password changing/><Password repeat changing/></>}
+    {error&&<p role="alert" className={s.alert}>{error}</p>}
+    <div className={s.actions}>
+      <button type="submit" className="guo-primary" disabled={busy}>
+        {busy?"Đang xử lý…":labels[step]}<ArrowRight size={20} aria-hidden/>
+      </button>
+      {verify&&<Resend key={sentAt} sentAt={sentAt} busy={busy} resend={resend}/>}
+      {step==="reset"&&<button className={s.link} type="button" onClick={restart} disabled={busy}>Xác minh lại email</button>}
+    </div>
+    <button type="button" className={s.returnLink} onClick={back} disabled={busy}>
+      <ArrowLeft size={18} aria-hidden/>{update?"Quay lại đăng nhập":"Dùng mật khẩu hiện tại"}
+    </button>
+  </form>;
 }
 function History({history,tab,refresh,updating}:{history:Purchases,tab:string,refresh:()=>void,updating:boolean}){
   const orders=tab==="orders", list=history.events.filter(e=>e.type===(tab==="leaves"?"Earn":"Redeem"));
@@ -62,6 +109,7 @@ export default function MyAccount(){
   const [busy,wait]=useState(false),[email,address]=useState("");
   const [error,fail]=useState(""),[note,info]=useState("");
   const [sent,sending]=useState(false);
+  const [sentAt,setSentAt]=useState(0);
   const [recover,recoverWithCode]=useState<RecoveryMode|null>(null),[formId,clearPasswords]=useState(0);
   const [history,records]=useState<Purchases>(),[issue,show]=useState("");
   const [retry,again]=useState(0),[updating,setUpdating]=useState(false);
@@ -116,8 +164,11 @@ export default function MyAccount(){
     }
     if(result.sent){
       if(action==="reset-send"){
+        setSentAt(Date.now());
         if(profile){recoverWithCode("reset-verify");sending(false);}else change("reset-verify");
-      }else sending(true);
+        return;
+      }
+      sending(true);
       info("Kiểm tra email và thư rác. Mã có hiệu lực 10 phút trên trình duyệt này.");
       return;
     }
@@ -151,35 +202,34 @@ export default function MyAccount(){
   function chooseRecovery(step:RecoveryMode|null){
     fail("");info("");recoverWithCode(step);
   }
+  const recoveryProps={busy,error,sentAt,submit,resend:()=>act("reset-send")};
   return <main className={"guo-shop "+s.main}>
     <header className={s.top}>
       <a className="guo-logo" href="/"><span>GUO</span><small>Mỹ phẩm xanh sạch</small></a>
       <a className={s.back} href="/"><ArrowLeft size={17}/>Về cửa hàng</a>
     </header>
     {profile===undefined?<p className={s.pending} role="status">Đang tải tài khoản…</p>:!profile?
-    <section className={s.access}>
+    <section className={reset?s.access+" "+s.resetAccess:s.access}>
       <div className={s.visual} aria-hidden="true"/>
       <div className={s.entry}>
-        <small className={s.kicker}>TÀI KHOẢN GUO</small>
-        <h1>{reset?(mode==="reset"?"Đặt mật khẩu mới":mode==="reset-verify"?"Xác minh email":"Quên mật khẩu"):mode==="login"?"Đăng nhập GUO":"Đăng ký tài khoản"}</h1>
-        {!reset?<div className={s.tabs}>
-          {(["login","register"] as const).map(t=><button key={t} type="button" aria-pressed={mode===t} onClick={()=>switchMode(t)}>{labels[t]}</button>)}
-        </div>:null}
-        <form key={mode} onSubmit={e=>submit(e,mode)}>
-          {reset?<RecoveryFields step={mode} email={email} update={address}/>:<>
+        {reset?<RecoveryForm {...recoveryProps} step={mode} email={email} update={address}
+          restart={()=>switchMode("reset-send")} back={()=>switchMode("login")}/>:<>
+          <small className={s.kicker}>TÀI KHOẢN GUO</small>
+          <h1>{mode==="login"?"Đăng nhập GUO":"Đăng ký tài khoản"}</h1>
+          <div className={s.tabs}>
+            {(["login","register"] as const).map(t=><button key={t} type="button" aria-pressed={mode===t} onClick={()=>switchMode(t)}>{labels[t]}</button>)}
+          </div>
+          <form key={mode} onSubmit={e=>submit(e,mode)}>
             {mode==="register"&&<label>Họ và tên<input name="name" required autoComplete="name" placeholder="Họ và tên của bạn" minLength={2} maxLength={100}/></label>}
             <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>address(e.target.value)} placeholder="ban@example.com"/></label>
             <Password login={mode==="login"}/>
             {mode==="register"&&<Password repeat/>}
-          </>}
-          {mode==="login"&&<button type="button" className={s.text} onClick={()=>switchMode("reset-send")}>Quên mật khẩu?</button>}
-          {alert}
-          <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":labels[mode]}<ArrowRight size={18}/></button>
-          {mode==="reset-verify"&&<button className={s.text} type="button" onClick={()=>act("reset-send")} disabled={busy}>Gửi lại mã</button>}
-          {reset&&mode!=="reset-send"&&<button className={s.text} type="button" onClick={()=>switchMode("reset-send")} disabled={busy}>{mode==="reset"?"Xác minh lại email":"Đổi email"}</button>}
-          {reset&&<button type="button" className={s.text} onClick={()=>switchMode("login")}>Quay lại đăng nhập</button>}
-        </form>
-        {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Bạn có thể xác minh email sau khi đăng ký để xem đơn hàng và Lá.</p>}
+            {mode==="login"&&<button type="button" className={s.text} onClick={()=>switchMode("reset-send")}>Quên mật khẩu?</button>}
+            {alert}
+            <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":labels[mode]}<ArrowRight size={18}/></button>
+          </form>
+          {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Bạn có thể xác minh email sau khi đăng ký để xem đơn hàng và Lá.</p>}
+        </>}
       </div>
     </section>:
     <section className={s.profile}>
@@ -207,23 +257,17 @@ export default function MyAccount(){
             <button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>{sent?"Gửi lại mã":"Gửi mã xác minh"}</button>
           </section>}
           {tab!=="password"&&alert}
-          {tab==="password"?<>
-            <h2>{recover==="reset-verify"?"Xác minh email":recover==="reset"?"Đặt mật khẩu mới":recover?"Quên mật khẩu":"Đổi mật khẩu"}</h2>
-            <form className={s.security} key={String(recover)+formId} onSubmit={e=>submit(e,recover||"change-password")}>
-              {recover?<RecoveryFields step={recover} email={profile.email}/>:<>
-                <input type="hidden" name="username" autoComplete="username" value={profile.email}/>
-                <Password current/>
-                {profile.verified&&<button type="button" className={s.text} disabled={busy} onClick={()=>chooseRecovery("reset-send")}>Quên mật khẩu hiện tại?</button>}
-                <Password changing/><Password changing repeat/>
-              </>}
-              {(!recover||recover==="reset")&&<p className={s.hint}>Sau khi đổi mật khẩu, bạn sẽ cần đăng nhập lại trên các thiết bị khác.</p>}
+          {tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}
+            restart={()=>chooseRecovery("reset-send")} back={()=>chooseRecovery(null)}/>:<>
+            <h2>Đổi mật khẩu</h2>
+            <form className={s.security} key={formId} onSubmit={e=>submit(e,"change-password")}>
+              <input type="hidden" name="username" autoComplete="username" value={profile.email}/>
+              <Password current/>
+              {profile.verified&&<button type="button" className={s.text} disabled={busy} onClick={()=>chooseRecovery("reset-send")}>Quên mật khẩu hiện tại?</button>}
+              <Password changing/><Password changing repeat/>
+              <p className={s.hint}>Sau khi đổi mật khẩu, bạn sẽ cần đăng nhập lại trên các thiết bị khác.</p>
               {alert}
-              <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":recover?labels[recover]:"Lưu mật khẩu mới"}<ArrowRight size={18}/></button>
-              {recover&&<div className={s.options}>
-                <button type="button" className={s.text} disabled={busy} onClick={()=>chooseRecovery(null)}>Dùng mật khẩu hiện tại</button>
-                {recover==="reset-verify"&&<button type="button" className={s.text} disabled={busy} onClick={()=>act("reset-send")}>Gửi lại mã</button>}
-                {recover==="reset"&&<button type="button" className={s.text} disabled={busy} onClick={()=>chooseRecovery("reset-send")}>Xác minh lại email</button>}
-              </div>}
+              <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":"Lưu mật khẩu mới"}<ArrowRight size={18}/></button>
             </form>
           </>:tab==="details"?<>
             <h2>Thông tin cá nhân</h2>

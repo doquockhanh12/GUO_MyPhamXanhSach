@@ -41,9 +41,8 @@
 .rewards span {width:100%;font-size:14px}
 .panel {padding:clamp(20px,3vw,40px);background:white;border:1px solid var(--guo-line);border-radius:18px;min-width:0}
 .panel>p {margin-bottom:14px}
-.security>.text,.security .options {margin-top:-10px}
+.security>.text {margin-top:-10px}
 .security>.text {justify-self:end}
-.security .options {display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .security .hint {line-height:1.6}
 .security .success {background:#ecf7f2;padding:10px 14px;border-radius:9px}
 .verify {border-left:3px solid var(--guo-teal);padding:14px 18px;background:#f2f8f5;margin-bottom:24px;border-radius:0 10px 10px 0}
@@ -72,6 +71,111 @@
   .main :is(input,textarea){font-size:16px}
   .main .row {flex-wrap:wrap}
 }
-.step {display:grid;gap:6px;min-width:0}
-.step .kicker {font-size:11px}
-.step p {line-height:1.65}
+
+/* Shared recovery flow, both signed out and in the profile. */
+.main .resetAccess {
+  max-width:1080px;
+  grid-template-columns:45fr 55fr;
+  margin-top:clamp(22px,5vh,64px);
+  box-shadow:0 12px 46px #4c2c4509;
+}
+.resetAccess .entry {padding:clamp(34px,4vw,58px) clamp(28px,4vw,64px)}
+.resetAccess .visual {background-position:17.5% center}
+.main .recovery {
+  container-type:inline-size;
+  grid-template-columns:minmax(0,1fr);
+  width:100%;
+  max-width:466px;
+  margin-inline:auto;
+  gap:24px;
+  font-size:16px;
+  line-height:1.5;
+}
+.recovery .progress {
+  display:flex;
+  align-items:center;
+  margin:0 0 4px;
+  padding:0;
+  list-style:none;
+  gap:10px;
+  color:var(--guo-muted);
+  font-size:15px;
+  font-weight:500;
+}
+.progress li {display:flex;align-items:center;gap:8px;white-space:nowrap}
+.progress li+li {flex:1}
+.progress li+li::before {content:"";height:1px;flex:1;background:var(--guo-line);margin-right:2px}
+.progress li[aria-current],.progress li[data-done=true] {color:var(--guo-teal)}
+.progress li[aria-current] {font-weight:600}
+.progress li[aria-current]::before,.progress li[data-done=true]::before {background:#93beb6}
+.progress span {width:28px;height:28px;display:grid;place-items:center;font-size:14px;border-radius:50%;background:#f5f2f3}
+.progress li[aria-current] span {background:var(--guo-teal);color:#fff}
+.progress li[data-done=true] span {background:#e4f3ed}
+.recoveryHead {text-align:center;min-width:0}
+.main .recoveryHead :is(h1,h2) {margin:0 0 12px;letter-spacing:-.04em;font-weight:600;line-height:1.24;font-size:clamp(28px,8.6cqi,40px)}
+.main .recoveryHead p,.main .recovery .alert {font-size:16px;line-height:1.55}
+.recipient,.resend,.returnLink,.codeTop,.codeTop span {display:flex;align-items:center;justify-content:center;gap:8px}
+.recipient {flex-wrap:wrap;column-gap:14px;row-gap:0;margin-top:2px}
+.recipient strong {font-weight:600;overflow-wrap:anywhere;max-width:100%}
+.main .recovery .link,.main .recovery .returnLink {
+  font-size:16px;
+  font-weight:500;
+  color:var(--guo-plum);
+  min-height:40px;
+}
+.recovery .link {text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.main .recovery button.link:disabled {opacity:1;color:var(--guo-muted);text-decoration:none;cursor:default}
+.recovery button.link:hover:enabled,.main .recovery .returnLink:hover {color:var(--guo-berry);text-decoration:underline;text-underline-offset:4px}
+.main .recovery label,.main .recovery input {font-size:16px}
+.main .recovery label {gap:8px}
+.codeField {display:grid;gap:12px;min-width:0}
+.codeTop {justify-content:space-between;flex-wrap:wrap;row-gap:4px}
+.codeTop span {color:var(--guo-teal);font-size:15px;gap:6px}
+.digits {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,1.75cqi,9px);position:relative;min-width:0}
+.digits span {
+  display:grid;
+  place-items:center;
+  height:clamp(44px,13cqi,60px);
+  border-radius:10px;
+  border:1px solid #cfbfc9;
+  background:white;
+  color:var(--guo-berry);
+  font-size:clamp(20px,5.5cqi,26px);
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.digits span:empty::before {content:"";width:9px;height:2px;background:#d5cbd1;border-radius:2px}
+.main .digits input {position:absolute;inset:0;width:100%;height:100%;cursor:text;opacity:0;padding:0}
+.digits input[aria-invalid=true] ~ span {border-color:#bc5561}
+.digits:focus-within span[data-active=true] {border-color:var(--guo-plum);box-shadow:0 0 0 3px #714b6724;background:#fcf8fa}
+.digits:focus-within span[data-active=true]:empty::before {height:22px;width:2px;background:var(--guo-plum)}
+.recovery .actions {display:grid;gap:10px;justify-items:center}
+.main .recovery .actions button[type=submit] {width:100%;font-size:17px;min-height:56px;font-weight:600;border-radius:11px}
+.resend {color:var(--guo-muted);flex-wrap:wrap;row-gap:0}
+.resend button span {font-variant-numeric:tabular-nums}
+.main .recovery .returnLink {border-top:1px solid var(--guo-line);padding-top:18px;color:var(--guo-muted);min-height:44px}
+@container (max-width:390px){
+  .recovery .progress {gap:0;font-size:14px;justify-content:space-between}
+  .progress li,.progress li+li {flex:none;flex-direction:column;gap:5px;min-width:25%;position:relative}
+  .progress li+li::before {position:absolute;right:calc(50% + 22px);top:14px;width:calc(150% - 44px)}
+  .recipient {column-gap:10px}
+  .digits span {border-radius:8px}
+  .resend {font-size:15px}
+}
+@container (max-width:320px){
+  .codeTop span {font-size:14px}
+  .resend {flex-direction:column}
+  .recipient {flex-direction:column}
+  .recovery .progress {font-size:13px}
+}
+@media(max-width:900px){
+  .main .resetAccess {display:block;width:min(94%,540px);margin-top:20px;border-radius:18px}
+  .resetAccess .visual {display:none}
+  .main .resetAccess .entry {padding:30px clamp(16px,5vw,36px) 24px}
+  .main .recovery {gap:20px}
+}
+@media(forced-colors:active){
+  .digits {display:block}
+  .main .digits input {position:static;opacity:1;padding:12px}
+  .digits span {display:none}
+}
