@@ -6,7 +6,7 @@ const Customer = createContext<Profile | null | undefined>(undefined);
 export const useCustomer = () => useContext(Customer);
 export async function customerRequest(data?:object,history=false):Promise<CustomerResponse>{
   try {
-    const res=await fetch("/api/customer"+(history?"?view=history":""),{
+    const res=await fetch("/api/customer"+(history?"?view=history":data&&"action" in data&&data.action==="return"?"?view=return":""),{
       cache:"no-store",credentials:"same-origin",redirect:"error",
       ...(data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{}),
       signal:AbortSignal.timeout(32000)

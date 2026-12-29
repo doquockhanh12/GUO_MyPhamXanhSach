@@ -5,7 +5,7 @@ import {load,save,Conflict,type Account} from '@/lib/customer-store';
 import {session,sid,cookie} from '@/lib/customer-session';
 import {queueCustomerSync} from '@/lib/customer-reconcile';
 import {purchases,sendCustomerCode,confirmReceipt} from '@/lib/customer-odoo';
-import type {CustomerResponse,Profile} from '@/lib/customer';
+import type {CustomerResponse,Profile,ReturnRequest} from '@/lib/customer';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -93,19 +93,56 @@ function details(b:Input){
      (address&&address.length<6)||(phone&&!/^(?:0|\+84)(?:[35789]\d{8}|2\d{9})$/.test(phone)))return;
   return {name,phone,address};
 }
+async function validateReturn(b:Input):Promise<ReturnRequest|undefined>{
+  if(Object.keys(b).some(k=>!['action','ref','reason','items','photos'].includes(k)))return;
+  const reason=safe(b.reason);
+  if(!reason||reason.length>400||/[\x00-\x08\x0b-\x1f<>]/.test(reason)||!Array.isArray(b.items)||!b.items.length||b.items.length>50||
+    !Array.isArray(b.photos)||b.photos.length>2)return;
+  const items:ReturnRequest['items']=[];
+  for(const i of b.items){
+    if(!i||typeof i.sku!=='string'||!/^[-A-Za-z0-9_.]{1,64}$/.test(i.sku)||!Number.isSafeInteger(i.qty)||i.qty<1||i.qty>99||
+        items.some(x=>x.sku===i.sku))return;
+    items.push({sku:i.sku,qty:i.qty});
+  }
+  const photos:string[]=[];
+  for(const encoded of b.photos){
+    if(typeof encoded!=='string'||encoded.length>450000||!encoded.startsWith('/9j/')||!/^[A-Za-z0-9+/]+=*$/.test(encoded))return;
+    const {default:sharp}=await import('sharp');
+    const photo=await sharp(Buffer.from(encoded,'base64'),{limitInputPixels:2000000,failOn:'error'})
+      .rotate().resize(1024,1024,{fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();
+    if(photo.length>330000)return;
+    photos.push(photo.toString('base64'));
+  }
+  return {reason,items,photos};
+}
 async function post(req:Request){
   const url=new URL(req.url);
   const host=req.headers.get('host')||url.host;
   const protocol=req.headers.get('x-forwarded-proto')==='https'?'https:':url.protocol;
   if(req.headers.get('origin')!==protocol+'//'+host||req.headers.get('sec-fetch-site')==='cross-site')return failure('Hãy thao tác trên website GUO.',403);
   if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return failure('Yêu cầu không hợp lệ.',415);
-  if(Number(req.headers.get('content-length'))>8192)return failure('Dữ liệu quá dài.',413);
+  const sizeLimit=url.searchParams.get('view')==='return'?950000:8192;
+  if(Number(req.headers.get('content-length'))>sizeLimit)return failure('Dữ liệu quá dài.',413);
   const text=await req.text();
-  if(Buffer.byteLength(text)>8192)return failure('Dữ liệu quá dài.',413);
+  if(Buffer.byteLength(text)>sizeLimit)return failure('Dữ liệu quá dài.',413);
   let b:Input;
   try{b=JSON.parse(text);if(!b||Array.isArray(b)||typeof b!=='object')throw new Error();}
   catch{return failure('Dữ liệu không hợp lệ.');}
   const action=safe(b.action);
+  if(sizeLimit>8192&&action!=='return')return failure('Yêu cầu không hợp lệ.');
+  if(action==='return'){
+    const current=await session(req);
+    if(!current)return locked();
+    if(!current.data.verified)return failure('Cần xác minh email.',403);
+    if(typeof b.ref!=='string'||!/^S[0-9]{5,15}$/.test(b.ref))return failure('Mã đơn không hợp lệ.');
+    if(!await rateLimit(req,'return',20))return busy();
+    const request=await validateReturn(b).catch(()=>undefined);
+    if(!request)return failure('Kiểm tra sản phẩm, số lượng, lý do và ảnh đính kèm.');
+    try{
+      if(!await confirmReceipt(view(current.data),b.ref,request))return failure('Đơn hoặc số lượng trả không còn phù hợp. Hãy cập nhật danh sách.',409);
+      return reply({});
+    }catch{return failure('Hãy cập nhật đơn hàng để kiểm tra yêu cầu trước khi gửi lại.',503);}
+  }
   if(action==='receive'){
     const current=await session(req);
     if(!current)return locked();

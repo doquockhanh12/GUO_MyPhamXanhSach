@@ -4,6 +4,7 @@ import {ArrowLeft,ArrowRight,Check,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,
 import {customerRequest,listenSession,notifySession} from "@/components/Customer";
 import type {Profile,Purchases} from "@/lib/customer";
 import {otpCountdown,otpLifetimeSeconds} from "@/lib/customer-otp";
+import ReturnForm from "./ReturnForm";
 import VerificationCode from "./VerificationCode";
 import s from "./account.module.css";
 
@@ -109,6 +110,7 @@ function VerifyEmail({sentAt,busy,submit,resend}:{sentAt:number;busy:boolean;sub
   </form>;
 }
 function History({history,tab,refresh,updating}:{history:Purchases,tab:string,refresh:()=>void,updating:boolean}){
+  const [returning,openReturn]=useState("");
   const [pending,waitForReceipt]=useState(""),[problem,report]=useState("");
   async function receive(ref:string){
     if(pending||updating||!window.confirm("Bạn đã nhận đủ hàng của đơn "+ref+" và không yêu cầu trả hàng?"))return;
@@ -125,14 +127,21 @@ function History({history,tab,refresh,updating}:{history:Purchases,tab:string,re
       </button>
     </div>
     {orders&&problem&&<p role="alert">{problem}</p>}
-    {orders?(history.orders.length?history.orders.map(o=><div className={s.row} key={o.ref}>
+    {orders?(history.orders.length?history.orders.map(o=><div className={s.row+" "+s.orderRow} key={o.ref}>
       <div><b>{o.ref}</b><small>{date(o.date)} · {o.status}</small>
+        {o.feedback&&<small className={s.orderNote}>GUO từ chối yêu cầu trả hàng. {o.feedback}</small>}
+        {o.returnItems&&<small className={s.orderNote}>{o.returnItems}</small>}
+        {o.status==="Chờ duyệt trả hàng"&&<small>Chờ GUO duyệt trước khi gửi lại hàng.</small>}
+        {o.status==="Đã duyệt trả hàng"&&<small>Liên hệ GUO để gửi lại sản phẩm đã duyệt.</small>}
         {o.earned!==undefined&&<small className={s.award}>{o.earned>0?"+"+o.earned:"0"} Lá</small>}
       </div><b>{cash.format(o.total)}</b>
-      {o.canReceive&&<button type="button" className="guo-primary" disabled={updating||!!pending}
+      {o.canReceive&&returning!==o.ref&&<div className={s.orderButtons}><button type="button" className="guo-primary" disabled={updating||!!pending}
         aria-label={"Đã nhận hàng đơn "+o.ref} onClick={()=>receive(o.ref)}>
         {pending===o.ref?"Đang xác nhận…":"Đã nhận hàng"}
-      </button>}
+      </button>
+        {o.items?.length?<button type="button" className={s.text} disabled={updating||!!pending||!!returning} onClick={()=>openReturn(o.ref)}>Trả hàng</button>:<small>Hãy cập nhật danh sách để tải sản phẩm trả hàng.</small>}
+      </div>}
+      {o.canReceive&&o.items?.length&&returning===o.ref?<ReturnForm number={o.ref} items={o.items} cancel={()=>openReturn("")} done={()=>{openReturn("");report("");refresh();}}/>:null}
     </div>):<p>Chưa có đơn hàng.</p>):(list.length?list.map((e,i)=><div className={s.row} key={i}>
       <div><b>{e.type==="Earn"?e.orderRef||"Tích Lá":e.code||"Đổi voucher"}</b><small>{date(e.date)}{e.total!==undefined?" · "+cash.format(e.total):""}{e.type==="Redeem"?e.status==="Used"?" · Đã dùng":e.status==="Expired"?" · Hết hạn":"":""}</small></div>
       <b>{e.points>0?"+":""}{e.points} Lá</b>
@@ -176,18 +185,23 @@ export default function MyAccount(){
     setUpdating(true);show("");
     void customerRequest(undefined,true).then(r=>{
       if(!alive)return;
-      records(r.history);show(r.error||"");setUpdating(false);
+      if(r.history)records(r.history);show(r.error||"");setUpdating(false);
     });
     return ()=>{alive=false;};
   },[checkout,profile?.verified,profile?.email,retry]);
   useEffect(()=>{
     if(!profile?.verified||tab==="details"||tab==="password")return;
     // Recheck after returning from another tab, e.g. the confirmation email.
-    // Do not poll Odoo in the background.
+    // A hidden tab only refreshes on resume.
     const resume=()=>{if(document.visibilityState==="visible")again(n=>n+1);};
     document.addEventListener("visibilitychange",resume);
     return ()=>document.removeEventListener("visibilitychange",resume);
   },[profile?.verified,tab]);
+  useEffect(()=>{
+    if(!profile?.verified||tab!=="orders"||updating||!history?.orders.some(o=>["Đang giao","Chờ duyệt trả hàng","Đã duyệt trả hàng"].includes(o.status)))return;
+    const timer=window.setTimeout(()=>{if(document.visibilityState==="visible")again(n=>n+1);},15000);
+    return ()=>window.clearTimeout(timer);
+  },[history,tab,updating,profile?.verified]);
   function switchMode(next:FormMode){
     if(busy)return;
     change(next);info("");fail("");

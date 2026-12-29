@@ -549,6 +549,9 @@ const rulesRes=await readPolicy();
 assert.equal(rulesRes.headers.get('cache-control'),'no-store');
 assert.deepEqual(await rulesRes.json(),{policy:{unit:300000,minimum:300000,days:7,
   rewards:[[5,100000],[10,300000],[20,500000],[30,1000000]]}});
+const sheet=await getPrices(new Request(origin+'/api/prices?view=leaves&format=xlsx'));
+assert.ok(sheet.headers.get('Content-Disposition').includes('.xlsx'));
+assert.equal(Buffer.from(await sheet.arrayBuffer()).subarray(0,2).toString(),'PK');
 policyRow.x_guo_leaf_unit=210000;
 assert.equal((await (await readPolicy()).json()).policy.unit,210000);
 for(const rows of [[],[policyRow,policyRow],[{...policyRow,x_guo_cost_1:10}],

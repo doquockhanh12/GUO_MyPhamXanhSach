@@ -2,7 +2,7 @@ import 'server-only';
 import {otpLifetimeSeconds} from '@/lib/customer-otp';
 import {syncBuyer,tagId} from '@/lib/customer-directory';
 import {odooApi,saleNumber} from '@/lib/odoo';
-import type {Profile, Purchases} from '@/lib/customer';
+import type {Profile, Purchases, ReturnRequest, ReturnItem} from '@/lib/customer';
 
 // Only fixed server-side requests. Never accept a model, partner id, domain or URL
 // from the browser. No portal login or Odoo session is used by the customer.
@@ -135,26 +135,47 @@ async function verifiedBuyer(profile:Profile){
 }
 const webPurchase=(o:Row)=>/^GUO-[A-F0-9]{16}$/.test(str(o.x_guo_web_ref))&&!!saleNumber(o.name);
 function mayReceive(o:Row,profile:Profile){
-  return webPurchase(o)&&o.state==='sale'&&o.delivery_status==='full'&&o.x_guo_flow==='Đang giao'&&
+  return webPurchase(o)&&o.state==='sale'&&o.delivery_status==='full'&&o.x_guo_flow==='Đã giao'&&!!str(o.x_guo_arrived_at)&&
     o.x_guo_received_at===false&&str(o.x_guo_confirm_email).trim().toLowerCase()===profile.email;
 }
-export async function confirmReceipt(profile:Profile,number:string){
+async function returnProducts(id:number){
+  const lines=await read('sale.order.line',[['order_id','=',id],['display_type','=',false],['product_id.is_storable','=',true],['qty_delivered','>',0]],
+    ['product_id','product_uom_qty','qty_delivered'],51);
+  const ids=lines.map(l=>Array.isArray(l.product_id)?l.product_id[0]:0);
+  if(!ids.length||ids.length>50||!ids.every(x=>Number.isSafeInteger(x)&&x>0))return [];
+  const products=await read('product.product',[['id','in',ids]],['id','name','default_code'],50);
+  const out:ReturnItem[]=[];
+  for(const line of lines){
+    const p=products.find(r=>r.id===(line.product_id as unknown[])[0]);
+    const sku=str(p?.default_code),title=str(p?.name);
+    const qty=Math.min(digits(line.product_uom_qty),digits(line.qty_delivered));
+    if(!p||!title||!sku||out.some(item=>item.sku===sku)||!Number.isSafeInteger(qty)||qty<1||qty>99)return [];
+    out.push({sku,title,qty});
+  }
+  return out;
+}
+export async function confirmReceipt(profile:Profile,number:string,request?:ReturnRequest){
   if(!process.env.ODOO_CUSTOMER_API_KEY?.trim()||!saleNumber(number))return false;
   const partner=await verifiedBuyer(profile);
   if(!partner)return false;
   const sales=await read('sale.order',[['partner_id','=',partner],['name','=',number],['x_guo_web_ref','=like','GUO-%']],
-    ['id','name','partner_id','x_guo_web_ref','state','delivery_status','x_guo_flow','x_guo_received_at','x_guo_confirm_email'],2);
+    ['id','name','partner_id','x_guo_web_ref','state','delivery_status','x_guo_flow','x_guo_received_at','x_guo_confirm_email','x_guo_arrived_at','x_guo_rma','x_guo_rma_feedback','x_guo_rma_items'],2);
   const o=sales[0];
   if(sales.length!==1||!Array.isArray(o.partner_id)||o.partner_id[0]!==partner||o.name!==number||
      typeof o.id!=='number'||!Number.isSafeInteger(o.id)||o.id<=0||!webPurchase(o)||
      str(o.x_guo_confirm_email).trim().toLowerCase()!==profile.email)return false;
-  if(o.state==='sale'&&o.x_guo_flow==='Khách đã nhận hàng'&&str(o.x_guo_received_at))return true;
+  if(!request&&o.state==='sale'&&o.x_guo_flow==='Khách đã nhận hàng'&&str(o.x_guo_received_at))return true;
   if(!mayReceive(o,profile))return false;
+  if(request){
+    const allowed=await returnProducts(o.id);
+    if(!request.items.length||request.items.some(i=>!allowed.some(a=>a.sku===i.sku&&i.qty>=1&&i.qty<=a.qty)))return false;
+  }
   // The fixed server action rechecks ownership, completed shipments and returns,
   // then records the timestamp and the single award in one Odoo transaction.
   const res=await call('ir.actions.server','run',{ids:[897],context:{
     active_model:'sale.order',active_id:o.id,active_ids:[o.id],guo_partner:partner,
-    guo_number:number,guo_reference:o.x_guo_web_ref,guo_buyer:profile.email
+    guo_number:number,guo_reference:o.x_guo_web_ref,guo_buyer:profile.email,
+    ...(request?{guo_request_return:true,guo_reason:request.reason,guo_items:request.items,guo_photos:request.photos}:{})
   }});
   return res?.type==='ir.actions.client'&&res?.tag==='reload';
 }
@@ -163,7 +184,7 @@ export async function purchases(profile:Profile):Promise<Purchases>{
   if(!partner)return {points:0,rank:'Chưa xếp hạng',events:[],orders:[]};
   const [orders,ledger]=await Promise.all([
     read('sale.order',[['partner_id','=',partner],'|',['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']],
-      ['id','name','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id','x_guo_flow','x_guo_received_at','x_guo_confirm_email'],50),
+      ['id','name','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id','x_guo_flow','x_guo_received_at','x_guo_confirm_email','x_guo_arrived_at','x_guo_rma','x_guo_rma_feedback','x_guo_rma_items'],50),
     read('x_guo_customer_care',[['x_studio_partner_id','=',partner],['x_studio_event_type','in',['Earn','Redeem']]],
       ['x_studio_points','x_studio_date','x_studio_event_type','x_studio_coupon','x_studio_status','x_studio_sale_order'],1001,'x_studio_date desc, id desc')
   ]);
@@ -180,10 +201,15 @@ export async function purchases(profile:Profile):Promise<Purchases>{
     const phase=webPurchase(o)?str(o.x_guo_flow):'';
     const status=o.state==='cancel'?'Đã hủy':o.state!=='sale'?(o.x_guo_dispatched_id?'Chờ xác nhận':'Đã tiếp nhận'):
       phase==='Khách đã nhận hàng'?'Đã nhận hàng':
-      ['Đang giao','Đã trả hàng','Đang trả hàng','Đang chuẩn bị hàng','Đã xuất một phần'].includes(phase)?phase:
+      ['Đang giao','Đã giao','Đã trả hàng','Chờ duyệt trả hàng','Đã duyệt trả hàng','Kiểm tra phiếu trả','Đang chuẩn bị hàng','Đã xuất một phần'].includes(phase)?phase:
       o.delivery_status==='full'?'Đã giao đủ':o.delivery_status==='partial'?'Đã giao một phần':'Đã xác nhận';
     const row:Purchases['orders'][number]={ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'};
-    if(mayReceive(o,profile))row.canReceive=true;
+    if(mayReceive(o,profile)&&typeof o.id==='number'&&Number.isSafeInteger(o.id)&&o.id>0){
+      row.canReceive=true;
+      if(o.x_guo_rma==='declined')row.feedback=str(o.x_guo_rma_feedback).slice(0,300);
+      try{row.items=await returnProducts(o.id);}catch{row.items=[];}
+    }
+    if(webPurchase(o)&&['pending','approved'].includes(str(o.x_guo_rma)))row.returnItems=str(o.x_guo_rma_items).slice(0,6500);
     visible.push(row);
     if(typeof o.id==='number'&&Number.isSafeInteger(o.id)&&o.id>0){
       byId.set(o.id,row);

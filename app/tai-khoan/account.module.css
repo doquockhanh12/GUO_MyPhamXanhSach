@@ -185,3 +185,16 @@
   .main .digits input {position:static;opacity:1;padding:12px}
   .digits span {display:none}
 }
+
+.main .orderRow {flex-wrap:wrap}
+.main .orderButtons {display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.main .orderButtons button {min-height:40px;font-size:14px}
+.main .returnBox {display:grid;gap:14px;flex-basis:100%;padding:18px;border-radius:14px;background:var(--guo-paper);min-width:0}
+.main .returnBox h3 {font-size:16px;margin:0}
+.main .returnBox label {display:grid;gap:6px;min-width:0}
+.main .returnBox input[type=file] {width:100%;font-size:13px}
+.main .returnLine {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.main .returnLine label {display:flex;flex-direction:row;align-items:center;gap:10px;cursor:pointer}
+.main .returnLine input[type=checkbox] {width:18px;height:18px;flex-shrink:0;accent-color:var(--guo-teal)}
+.main .returnLine select {padding:8px;border-radius:8px;border:1px solid var(--guo-line);color:var(--guo-ink);background:white}
+.main .orderRow .orderNote {white-space:pre-line;max-width:42ch}

@@ -87,6 +87,19 @@ globalThis.fetch=async (url,opts)=>{
     return Response.json([{name:'S00021',x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
       {client_order_ref:'WC-123',state:'sale',delivery_status:'full'},{client_order_ref:'other'}]);
   }
+  if(path==='sale.order.line/search_read'&&flowFixture){
+    assert.equal(data.domain[0][2],flowFixture.orders[0].id);
+    return Response.json([{product_id:[80,'A'],product_uom_qty:2,qty_delivered:2},{product_id:[90,'B'],product_uom_qty:1,qty_delivered:1}])
+  }
+  if(path==='product.product/search_read'&&flowFixture)return Response.json([{id:80,default_code:'A',name:'A'},{id:90,default_code:'B',name:'B'}]);
+  if(path==='ir.actions.server/run'&&flowFixture?.rma){
+    assert.deepEqual(data.ids,[897]);
+    assert.equal(data.context.guo_request_return,true);
+    assert.equal(data.context.guo_buyer,email);
+    assert.deepEqual(data.context.guo_items,[{sku:'A',qty:1}]);
+    flowFixture.orders[0].x_guo_flow='Chờ duyệt trả hàng';
+    return Response.json({type:'ir.actions.client',tag:'reload'});
+  }
   if(path==='ir.actions.server/run'&&flowFixture?.ack){
     assert.deepEqual(data.ids,[897]);
     const [o]=flowFixture.orders;
@@ -186,9 +199,9 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
 test('Only a verified buyer can acknowledge their own completed web shipment without an active return',async()=>{
   const saved=contacts,ref='S00044';
   const send=(data={ref},who=verified)=>request('receive',data,who);
-  const count=()=>calls.filter(c=>c.path==='ir.actions.server/run').length;
+  const count=()=>calls.filter(c=>c.path==='ir.actions.server/run'&&!c.data.context.guo_request_return).length;
   const order={id:9001,name:ref,x_guo_web_ref:'GUO-ABCDEF1234567890',state:'sale',delivery_status:'full',
-    x_guo_confirm_email:email,x_guo_flow:'Đang giao',partner_id:[88,'Buyer'],x_guo_received_at:false};
+    x_guo_confirm_email:email,x_guo_flow:'Đã giao',x_guo_arrived_at:'2026-12-30 01:25:00',partner_id:[88,'Buyer'],x_guo_received_at:false};
   contacts=[{email,id:88,name:'Buyer'}];
   flowFixture={orders:[order],events:[],ack:true};
   try{
@@ -198,7 +211,7 @@ test('Only a verified buyer can acknowledge their own completed web shipment wit
       assert.equal((await send(extra)).status,400);
     const list=async()=>(await (await read(verified,true)).json()).history.orders;
     assert.equal((await list())[0].canReceive,true);
-    for(const patch of [{state:'draft'},{state:'cancel'},{delivery_status:'partial'},{x_guo_flow:'Đang trả hàng'},
+    for(const patch of [{x_guo_flow:'Đang giao'},{x_guo_arrived_at:false},{state:'draft'},{state:'cancel'},{delivery_status:'partial'},{x_guo_flow:'Đang trả hàng'},
       {x_guo_flow:'Đã trả hàng'},{x_guo_flow:'Đang chuẩn bị hàng'},{x_guo_confirm_email:'other@example.test'},
       {partner_id:[7,'Other']},{name:'S00045'},{x_guo_web_ref:'WC-42'}]){
       flowFixture.orders=[{...order,...patch}];
@@ -213,6 +226,30 @@ test('Only a verified buyer can acknowledge their own completed web shipment wit
     assert.equal(rows[0].canReceive,undefined);
     assert.equal(rows[0].status,'Đã nhận hàng');
     assert.doesNotMatch(JSON.stringify(rows),/buyer|9001|@|GUO-/i);
+  }finally{contacts=saved;flowFixture=undefined;}
+});
+test('Delivery notice gates return requests, partial item quantities and private photo input',async()=>{
+  const saved=contacts,ref='S00043';
+  contacts=[{email,id:88,name:'Buyer'}];
+  const o={id:9002,name:ref,x_guo_web_ref:'GUO-ABCDEF1234567890',state:'sale',delivery_status:'full',
+    x_guo_confirm_email:email,x_guo_flow:'Đang giao',partner_id:[88,'Buyer'],x_guo_received_at:false};
+  flowFixture={orders:[o],events:[],rma:true};
+  const send=(extra={},who=verified)=>request('return',{ref,items:[{sku:'A',qty:1}],photos:[],reason:'Sai sản phẩm',...extra},who);
+  try{
+    assert.equal((await send({},admin)).status,401);
+    assert.equal((await send()).status,409);
+    o.x_guo_flow='Đã giao';o.x_guo_arrived_at='2026-12-30 01:25:00';
+    const {history}=await (await read(verified,true)).json();
+    assert.equal(history.orders[0].items.length,2);
+    for(const patch of [{reason:''},{items:[]},{items:[{sku:'A',qty:0}]},{items:[{sku:'B',qty:1.5}]},
+      {items:[{sku:'A',qty:1},{sku:'A',qty:1}]},{photos:['not a photo']},{photos:['a','b','c']},{partner_id:88}])
+      assert.equal((await send(patch)).status,400);
+    assert.equal((await send({items:[{sku:'B',qty:2}]})).status,409);
+    assert.equal((await send({items:[{sku:'Other',qty:1}]})).status,409);
+    assert.equal((await send()).status,200);
+    assert.equal((await send()).status,409);
+    assert.equal((await request('receive',{ref},verified)).status,409);
+    assert.equal(calls.filter(c=>c.data?.context?.guo_request_return).length,1);
   }finally{contacts=saved;flowFixture=undefined;}
 });
 test('Track one GUO order through assignment, confirmation, split delivery and posted awards',async()=>{
