@@ -3,6 +3,7 @@ import {useState,useEffect,type FormEvent} from "react";
 import {ArrowLeft,ArrowRight,Check,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,Package,RefreshCw,Ticket,UserRound} from "lucide-react";
 import {customerRequest,listenSession,notifySession} from "@/components/Customer";
 import type {Profile,Purchases} from "@/lib/customer";
+import {otpCountdown,otpLifetimeSeconds} from "@/lib/customer-otp";
 import VerificationCode from "./VerificationCode";
 import s from "./account.module.css";
 
@@ -23,18 +24,32 @@ function Password({repeat=false,login=false,current=false,changing=false}:{repea
     </div>
   </div>
 }
-function Code(){
-  return <label>Mã xác minh<input name="code" required pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" inputMode="numeric" placeholder="8 chữ số trong email"/></label>;
-}
 const recoverySteps = ["reset-send","reset-verify","reset"] as const;
-function Resend({sentAt,busy,resend}:{sentAt:number;busy:boolean;resend:()=>void}){
+function useOtpTimer(issuedAt:number){
   const [now,setNow]=useState(()=>Date.now());
-  const left=Math.max(0,Math.ceil((sentAt+60000-now)/1000));
   useEffect(()=>{
-    if(!left)return;
-    const tick=window.setTimeout(()=>setNow(Date.now()),1000);
-    return ()=>window.clearTimeout(tick);
-  },[left,sentAt]);
+    if(!issuedAt)return;
+    // Recompute from the deadline, including after background tab throttling.
+    let tick:number;
+    const refresh=()=>{
+      window.clearTimeout(tick);
+      const time=Date.now();
+      setNow(time);
+      const elapsed=Math.max(0,time-issuedAt);
+      if(elapsed<otpLifetimeSeconds*1000)tick=window.setTimeout(refresh,1000-elapsed%1000);
+    };
+    refresh();
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("pageshow",refresh);
+    return ()=>{
+      window.clearTimeout(tick);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("pageshow",refresh);
+    };
+  },[issuedAt]);
+  return otpCountdown(issuedAt,now);
+}
+function Resend({left,busy,resend}:{left:number;busy:boolean;resend:()=>void}){
   return <div className={s.resend}>
     <span>Chưa nhận được mã?</span>
     <button type="button" className={s.link} disabled={busy||left>0} onClick={resend}>
@@ -51,6 +66,8 @@ type RecoveryProps={
 function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend,back}:RecoveryProps){
   const index=recoverySteps.indexOf(step);
   const start=step==="reset-send",verify=step==="reset-verify";
+  const timer=useOtpTimer(verify?sentAt:0);
+  const expired=verify&&timer.remaining===0;
   const Heading=update?"h1":"h2";
   return <form key={step} className={s.recovery} onSubmit={e=>submit(e,step)}>
     <ol className={s.progress} aria-label="Các bước đặt lại mật khẩu">
@@ -68,19 +85,27 @@ function RecoveryForm({step,email,busy,error,sentAt,update,submit,restart,resend
       </div>}
     </div>
     {start?<label>Email<input type="email" required name="email" maxLength={254} autoComplete="username" value={email} onChange={e=>update?.(e.target.value)} readOnly={!update} placeholder="ban@example.com"/></label>
-      :verify?<VerificationCode key={sentAt} invalid={!!error}/>
+      :verify?<VerificationCode key={sentAt} timer={timer} invalid={!!error}/>
       :<><input type="hidden" name="username" autoComplete="username" value={email}/><Password changing/><Password repeat changing/></>}
     {error&&<p role="alert" className={s.alert}>{error}</p>}
     <div className={s.actions}>
-      <button type="submit" className="guo-primary" disabled={busy}>
+      <button type="submit" className="guo-primary" disabled={busy||expired}>
         {busy?"Đang xử lý…":labels[step]}<ArrowRight size={20} aria-hidden/>
       </button>
-      {verify&&<Resend key={sentAt} sentAt={sentAt} busy={busy} resend={resend}/>}
+      {verify&&<Resend left={timer.resendIn} busy={busy} resend={resend}/>}
       {step==="reset"&&<button className={s.link} type="button" onClick={restart} disabled={busy}>Xác minh lại email</button>}
     </div>
     <button type="button" className={s.returnLink} onClick={back} disabled={busy}>
       <ArrowLeft size={18} aria-hidden/>{update?"Quay lại đăng nhập":"Dùng mật khẩu hiện tại"}
     </button>
+  </form>;
+}
+function VerifyEmail({sentAt,busy,submit,resend}:{sentAt:number;busy:boolean;submit:RecoveryProps["submit"];resend:()=>void}){
+  const timer=useOtpTimer(sentAt);
+  return <form onSubmit={e=>submit(e,"verify")}>
+    <VerificationCode key={sentAt} invalid={false} timer={timer}/>
+    <button className="guo-primary" type="submit" disabled={busy||!timer.remaining}>Xác minh</button>
+    <Resend left={timer.resendIn} busy={busy} resend={resend}/>
   </form>;
 }
 function History({history,tab,refresh,updating}:{history:Purchases,tab:string,refresh:()=>void,updating:boolean}){
@@ -155,6 +180,7 @@ export default function MyAccount(){
   async function act(action:string,values:Record<string,string>={}){
     if(busy)return;
     info("");fail("");wait(true);
+    const requestedAt=Date.now();
     const result=await customerRequest({action,...values,email:profile?.email||values.email||email});
     wait(false);
     if(result.error){fail(result.error);return;}
@@ -163,13 +189,14 @@ export default function MyAccount(){
       return;
     }
     if(result.sent){
+      // Bound the server timestamp to the request window if the device clock differs.
+      setSentAt(Math.min(Date.now(),Math.max(requestedAt,result.issuedAt??requestedAt)));
       if(action==="reset-send"){
-        setSentAt(Date.now());
         if(profile){recoverWithCode("reset-verify");sending(false);}else change("reset-verify");
         return;
       }
       sending(true);
-      info("Kiểm tra email và thư rác. Mã có hiệu lực 10 phút trên trình duyệt này.");
+      info("Kiểm tra hộp thư đến và thư rác. Nhập mã trên trình duyệt này.");
       return;
     }
     if(result.profile!==undefined){
@@ -253,8 +280,8 @@ export default function MyAccount(){
         <div className={s.panel}>
           {!profile.verified&&tab!=="password"&&<section className={s.verify}>
             <b>Xác minh email để xem đơn hàng, Lá và voucher</b><p>{profile.email}</p>
-            {sent&&<form onSubmit={e=>submit(e,"verify")}><Code/><button className="guo-primary" type="submit" disabled={busy}>Xác minh</button></form>}
-            <button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>{sent?"Gửi lại mã":"Gửi mã xác minh"}</button>
+            {sent?<VerifyEmail sentAt={sentAt} busy={busy} submit={submit} resend={()=>act("verify-send")}/>
+              :<button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>Gửi mã xác minh</button>}
           </section>}
           {tab!=="password"&&alert}
           {tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}

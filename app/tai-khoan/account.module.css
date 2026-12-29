@@ -130,7 +130,13 @@
 .main .recovery label {gap:8px}
 .codeField {display:grid;gap:12px;min-width:0}
 .codeTop {justify-content:space-between;flex-wrap:wrap;row-gap:4px}
-.codeTop span {color:var(--guo-teal);font-size:15px;gap:6px}
+.codeTop span {color:var(--guo-teal);font-size:15px;gap:6px;font-weight:500;font-variant-numeric:tabular-nums}
+.codeTop span[data-urgent=true] {color:#a22e41}
+.digits input:disabled ~ span {color:var(--guo-muted);background:#f6f3f5}
+.main .digits input:disabled {cursor:not-allowed}
+.verify form {container-type:inline-size;grid-template-columns:minmax(0,1fr)}
+.main .verify .link {color:var(--guo-plum);font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:42px}
+.main .verify .link:disabled {text-decoration:none}
 .digits {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,1.75cqi,9px);position:relative;min-width:0}
 .digits span {
   display:grid;

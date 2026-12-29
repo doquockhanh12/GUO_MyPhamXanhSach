@@ -2,6 +2,7 @@ import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {otpCountdown} from '../lib/customer-otp.ts';
 
 // Only in-memory fixtures. No credentials, customer data, Blob calls or mail.
 const mock = `
@@ -60,6 +61,7 @@ globalThis.fetch=async (url,opts)=>{
     assert.deepEqual(data.context,{lang:'vi_VN',tz:'Asia/Ho_Chi_Minh'});
     assert.deepEqual(data.ids,[50]);assert.equal(data.res_id,1);assert.equal(data.force_send,true);assert.equal(data.raise_exception,true);
     const v=data.email_values;
+    assert.match(v.body_html,/Mã có hiệu lực 2 phút/);
     assert.equal(v.email_to,email);assert.equal(v.email_cc,false);assert.equal(v.auto_delete,true);
     assert.deepEqual(v.recipient_ids,[[6,0,[]]]);assert.deepEqual(v.recipient_cc_ids,[[6,0,[]]]);assert.deepEqual(v.attachment_ids,[[6,0,[]]]);
     assert.equal(v.model,false);assert.equal(v.res_id,false);
@@ -144,6 +146,7 @@ test('Inbox proof is bound to the browser, purpose and session and cannot be rep
   assert.equal((await request('verify-send',{email:'other@example.test'},session)).status,401);
   const r=await request('verify-send',{email},session);
   assert.equal(r.status,200);
+  assert.match(r.headers.get('set-cookie'),/Max-Age=120/);
   const proof=cookie(r,'proof');
   const cookies=session+'; '+proof;
   assert.equal((await request('verify',{email,code},session)).status,400);
@@ -371,4 +374,42 @@ test('A verified reset expires after five minutes without changing the password'
     assert.equal((await request('reset',{email,password},cookie(authorized,'proof'))).status,403);
     assert.equal((await request('login',{email,password:'  valid-new-password  '})).status,200);
   }finally{Date.now=original;}
+});
+
+test('Both OTP clocks catch up after a background tab resumes and stop at zero',()=>{
+  const t=1700000000000;
+  assert.deepEqual(otpCountdown(t,t),{remaining:120,resendIn:60,clock:'02:00'});
+  assert.deepEqual(otpCountdown(t,t+59999),{remaining:61,resendIn:1,clock:'01:01'});
+  assert.deepEqual(otpCountdown(t,t+60000),{remaining:60,resendIn:0,clock:'01:00'});
+  assert.deepEqual(otpCountdown(t,t+119999),{remaining:1,resendIn:0,clock:'00:01'});
+  assert.deepEqual(otpCountdown(t,t+120000),{remaining:0,resendIn:0,clock:'00:00'});
+  assert.deepEqual(otpCountdown(t,t+720000),{remaining:0,resendIn:0,clock:'00:00'});
+});
+
+test('Email delivery allows a retry at 60s, replaces the previous challenge and expires at 120s',async()=>{
+  const realNow=Date.now;
+  let now=realNow()+3600000;
+  const send=()=>request('reset-send',{email});
+  const verify=(pin,proof)=>request('reset-verify',{email,code:pin},proof);
+  const mails=()=>calls.filter(c=>c.path==='mail.template/send_mail').length;
+  try{
+    Date.now=()=>now;
+    const start=mails(),first=await send(),oldCode=code;
+    assert.deepEqual(await first.json(),{sent:true,issuedAt:now});
+    assert.match(first.headers.get('set-cookie'),/Max-Age=120/);
+    now+=59999;
+    assert.equal((await send()).status,429);
+    assert.equal(mails(),start+1);
+    now+=1;
+    const second=await send();
+    assert.deepEqual(await second.json(),{sent:true,issuedAt:now});
+    assert.equal(mails(),start+2);
+    assert.equal((await verify(oldCode,cookie(first,'proof'))).status,400);
+    now+=119999;
+    assert.equal((await verify(code,cookie(second,'proof'))).status,200);
+    const third=await send();
+    assert.equal(third.status,200);
+    now+=120000;
+    assert.equal((await verify(code,cookie(third,'proof'))).status,400);
+  }finally{Date.now=realNow;}
 });
