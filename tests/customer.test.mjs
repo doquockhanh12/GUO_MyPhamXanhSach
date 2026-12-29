@@ -30,10 +30,12 @@ const hooks=registerHooks({
 process.env.VERCEL_ENV='preview';
 process.env.ODOO_URL='https://crm.example.test';
 process.env.ODOO_CUSTOMER_API_KEY='test-only';
+process.env.ODOO_PRICES_API_KEY='catalog-read-only';
+delete process.env.ODOO_API_KEY;
 const {store}=await import('@vercel/blob');
 const {GET,POST}=await import('../app/api/customer/route.ts');
 const {load,save,Conflict}=await import('../lib/customer-store.ts');
-const {sendCustomerCode}=await import('../lib/customer-odoo.ts');
+const {sendCustomerCode,purchases}=await import('../lib/customer-odoo.ts');
 hooks.deregister();
 const origin='https://guo.example.test', api=origin+'/api/customer';
 const email='same.admin@example.test', password='test-only-unique-password', admin='session_id=mock-odoo-admin';
@@ -62,6 +64,8 @@ globalThis.fetch=async (url,opts)=>{
     assert.deepEqual(v.recipient_ids,[[6,0,[]]]);assert.deepEqual(v.recipient_cc_ids,[[6,0,[]]]);assert.deepEqual(v.attachment_ids,[[6,0,[]]]);
     assert.equal(v.model,false);assert.equal(v.res_id,false);
     code=v.body_html.match(/<strong>(\d{8})<\/strong>/)[1];
+    if(createFailure==='readonly')return Response.json({name:'psycopg2.errors.ReadOnlySqlTransaction',
+      message:'SQL '+email+' '+code,debug:'private trace'},{status:500});
     if(createFailure)return Response.json({name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code,
       debug:'File "/private/'+email+'/mail_mail.py", line 123, in create\n'+code+' test-only',arguments:[email,code]},{status:500});
     return Response.json(111);
@@ -187,7 +191,7 @@ test('Failed mail template send never retries a write and logs only safe categor
     await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
     assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read','res.company/search_read','mail.template/send_mail']);
     assert.match(logs.join(' '),/access-denied/);
-    assert.match(logs.join(' '),/mail_mail:123/);
+    assert.doesNotMatch(logs.join(' '),/mail_mail/);
     assert.doesNotMatch(logs.join(' '),/private|Access denied for/);
     assert.doesNotMatch(logs.join(' '),/same\.admin@example\.test|12345678|test-only/);
   }finally{createFailure=false;console.warn=warn;}
@@ -198,4 +202,28 @@ test('Reject an OTP template with default recipients without sending',async()=>{
   try {unsafeTemplate=true;console.warn=()=>{};await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
     assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read']);
   }finally{unsafeTemplate=false;console.warn=warn;}
+});
+
+test('A pricing key alone is never used to deliver codes or look up customers',async()=>{
+  const before=calls.length,warn=console.warn,logs=[];
+  try{
+    delete process.env.ODOO_CUSTOMER_API_KEY;
+    console.warn=(...args)=>logs.push(args.join(' '));
+    for(const reset of [true,false])await assert.rejects(sendCustomerCode(email,'12345678',reset),/CRM unavailable/);
+    await assert.rejects(purchases({email,verified:true}),/CRM unavailable/);
+    assert.equal(calls.length,before);
+    assert.match(logs.join(' '),/missing-customer-key/);
+  }finally{process.env.ODOO_CUSTOMER_API_KEY='test-only';console.warn=warn;}
+});
+
+test('Read-only Odoo sessions are logged safely and never retried with another key',async()=>{
+  const warn=console.warn,logs=[],before=calls.length;
+  try {
+    createFailure='readonly';
+    console.warn=(...args)=>logs.push(args.join(' '));
+    await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
+    assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read','res.company/search_read','mail.template/send_mail']);
+    assert.match(logs.join(' '),/read-only-transaction/);
+    assert.doesNotMatch(logs.join(' '),/private trace|12345678|example.test|test-only|catalog-read-only/);
+  }finally{createFailure=false;console.warn=warn;}
 });

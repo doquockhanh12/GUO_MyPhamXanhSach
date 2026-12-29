@@ -13,19 +13,9 @@ const errorTypes=new Set(['odoo.exceptions.AccessError','odoo.exceptions.AccessD
   'builtins.AssertionError','builtins.RuntimeError','smtplib.SMTPException',
   'psycopg2.errors.NotNullViolation','psycopg2.errors.CheckViolation','psycopg2.errors.ForeignKeyViolation',
   'AccessError','AccessDenied','UserError','ValidationError','ValueError','TypeError','AttributeError','KeyError']);
-// Only identify standard exception types and known Odoo source locations.
-// Never copy a traceback, exception text, source line or input to the log.
-function odooLocation(result:any) {
-  const error=result?.error?.data??result?.data??result;
-  const name=typeof error?.name==='string'?error.name:'';
-  const type=/^(?:builtins|odoo(?:\.[a-z_]+){1,6}|psycopg2(?:\.errors)?|smtplib|werkzeug\.exceptions)\.([A-Z][a-zA-Z]{2,55})$/.exec(name)?.[1];
-  const trace:string=typeof error?.debug==='string'?error.debug.slice(-16000):'';
-  const locations=Array.from(trace.matchAll(/\/(mail_mail|mail_template|mail_message|mail_thread|ir_mail_server|ir_http|models|fields|api|json2|dispatcher|sql_db|http|ir_actions|res_users|base_automation|ir_model|ir_qweb|mail_render_mixin)\.py", line (\d{1,5}), in /g),
-    match=>match[1]+':'+match[2]).slice(-5);
-  return {type,locations};
-}
 function classifyError(result:any) {
   const names=[result?.name,result?.error?.name,result?.error?.data?.name,result?.data?.name,result?.type];
+  if(names.includes('psycopg2.errors.ReadOnlySqlTransaction'))return 'read-only-transaction';
   const reason=names.find(n=>errorTypes.has(n))||'remote-error';
   const message=[result?.message,result?.error?.message,result?.error?.data?.message,result?.data?.message,result?.detail,result?.error]
     .filter(v=>typeof v==='string').join(' ').slice(0,12000);
@@ -45,12 +35,16 @@ function classifyError(result:any) {
   ];
   return categories.find(([re])=>re.test(message))?.[1]||reason;
 }
-function failureStage(model:string,method:string,reason:string,status?:number,location?:ReturnType<typeof odooLocation>) {
-  console.warn('[guo-customer-odoo]',JSON.stringify({model,method,reason,status,...location}));
+function failureStage(model:string,method:string,reason:string,status?:number) {
+  console.warn('[guo-customer-odoo]',JSON.stringify({model,method,reason,status}));
   return new Error('CRM unavailable');
 }
 async function call(model:string, method:string, params:object) {
-  const api=odooApi(process.env.ODOO_CUSTOMER_API_KEY?.trim() || process.env.ODOO_API_KEY?.trim() || process.env.ODOO_PRICES_API_KEY?.trim());
+  // An Odoo RPC key may be read-only even if its owner has full model ACLs.
+  // Never use catalog credentials for account data or sending mail.
+  const key=process.env.ODOO_CUSTOMER_API_KEY?.trim() || process.env.ODOO_API_KEY?.trim();
+  if(!key)throw failureStage(model,method,'missing-customer-key');
+  const api=odooApi(key);
   if (!api) throw failureStage(model,method,'configuration');
   api.headers.set('User-Agent','GUO-Storefront/1.0');
   let r:Response;
@@ -63,7 +57,7 @@ async function call(model:string, method:string, params:object) {
   let result:any;
   try{result=await r.json();}catch{throw failureStage(model,method,'invalid-response',r.status);}
   if(!r.ok||result?.error){
-    throw failureStage(model,method,classifyError(result),r.status,odooLocation(result));
+    throw failureStage(model,method,classifyError(result),r.status);
   }
   return result;
 }
