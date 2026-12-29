@@ -252,7 +252,7 @@ export default function MyAccount(){
           </div>
           <form key={mode} onSubmit={e=>submit(e,mode)}>
             {mode==="register"&&<label>Họ và tên<input name="name" required autoComplete="name" placeholder="Họ và tên của bạn" minLength={2} maxLength={100}/></label>}
-            {mode==="register"&&<label>Số điện thoại tích Lá (nếu có)<input name="phone" type="tel" autoComplete="tel" maxLength={25} placeholder="Số đã dùng tại cửa hàng"/></label>}
+            {mode==="register"&&<label>Số điện thoại (ưu tiên nhập số đã đăng kí với cửa hàng nếu có)<input name="phone" type="tel" autoComplete="tel" maxLength={25} placeholder="Số đã dùng tại cửa hàng"/></label>}
             <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>address(e.target.value)} placeholder="ban@example.com"/></label>
             <Password login={mode==="login"}/>
             {mode==="register"&&<Password repeat/>}
