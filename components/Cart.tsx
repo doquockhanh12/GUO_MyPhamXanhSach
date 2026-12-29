@@ -33,7 +33,7 @@ type CartContextValue = {
 
 type RequestKind = "order" | "consultation";
 type Screen = "cart" | RequestKind;
-type Receipt = { kind: RequestKind; reference: string; canTrack: boolean };
+type Receipt = { kind: RequestKind; reference: string | null; canTrack: boolean };
 type StoredLine = { productId: string; variantId: string; quantity: number };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -354,7 +354,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
         signal: controller.signal,
       });
       const result = await response.json();
-      if (!response.ok || result?.ok !== true || typeof result.reference !== "string" || !result.reference) {
+      const pendingNumber = isOrder && result?.reference === null;
+      if (!response.ok || result?.ok !== true || (!pendingNumber && (typeof result.reference !== "string" || !result.reference))) {
         if (isOrder && ["LOGIN_REQUIRED", "EMAIL_UNVERIFIED", "ACCOUNT_CHANGED"].includes(result?.code)) {
           setDraft(null);
           setAccountIssue(result.error);
@@ -400,7 +401,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
       setReceipt({ kind: screen, reference: result.reference,
         canTrack: !profile || profile.email.toLowerCase() === email.toLowerCase() });
     } catch {
-      setNotice("Chưa nhận được xác nhận từ GUO. Hãy kiểm tra kết nối và gửi lại yêu cầu này.");
+      setNotice(isOrder ? "Chưa xác nhận được kết quả. Vui lòng kiểm tra Đơn hàng trong tài khoản trước khi gửi lại."
+          : "Chưa nhận được xác nhận từ GUO. Hãy kiểm tra kết nối và gửi lại yêu cầu này.");
       return;
     } finally {
       window.clearTimeout(timer);
@@ -470,7 +472,9 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
               <div className={styles.message} role="status">
                 <span className={styles.emblem}><Check size={32} /></span>
                 <strong>Cảm ơn bạn đã chọn GUO</strong>
-                <p>{receipt.kind === "order" ? "Mã đơn hàng" : "Mã tư vấn"} <b>{receipt.reference}</b></p>
+                {receipt.reference
+                  ? <p>{receipt.kind === "order" ? "Mã đơn hàng" : "Mã tư vấn"} <b>{receipt.reference}</b></p>
+                  : <p>GUO đã nhận đơn. Bạn có thể xem mã trong mục Đơn hàng, không cần đặt lại.</p>}
                 <p>{receipt.kind === "order"
                   ? "Đơn đang chờ xác nhận. GUO sẽ gửi email khi nhân viên xác nhận đơn."
                   : "GUO sẽ liên hệ theo số điện thoại bạn đã cung cấp để tư vấn sản phẩm."}</p>

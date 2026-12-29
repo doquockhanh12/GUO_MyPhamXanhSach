@@ -84,7 +84,7 @@ globalThis.fetch=async (url,opts)=>{
       assert.ok(data.fields.includes('id'));
       return Response.json(flowFixture.orders);
     }
-    return Response.json([{x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
+    return Response.json([{name:'S00021',x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
       {client_order_ref:'WC-123',state:'sale',delivery_status:'full'},{client_order_ref:'other'}]);
   }
   if(path==='x_guo_customer_care/search_read'){
@@ -165,6 +165,7 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
   const result=await read(verified,true);
   const {history}=await result.json();
   assert.equal(history.points,7);
+  assert.deepEqual(history.orders.map(o=>o.ref),['S00021','WC-123']);
   assert.equal(history.events[1].code,'DEMO');
   assert.deepEqual(history.orders.map(o=>o.status),['Chờ xác nhận','Đã giao đủ']);
   assert.doesNotMatch(JSON.stringify(history),/staff|partner_id|session_id/);
@@ -176,7 +177,7 @@ test('Track one GUO order through assignment, confirmation, split delivery and p
   const before=contacts;
   contacts=[{email,id:88,name:'Buyer'}];
   const ref='GUO-ABCD0123456789EF';
-  const order={id:9001,x_guo_web_ref:ref,amount_total:635000,state:'draft',date_order:'2026-12-29 05:10:20'};
+  const order={id:9001,name:'S00044',x_guo_web_ref:ref,amount_total:635000,state:'draft',date_order:'2026-12-29 05:10:20'};
   const events=[];
   flowFixture={orders:[order],events};
   const current=async()=>{
@@ -204,7 +205,9 @@ test('Track one GUO order through assignment, confirmation, split delivery and p
     const done=await current();
     assert.equal(done.orders[0].status,'Đã giao đủ');
     assert.equal(done.orders[0].earned,2);
-    assert.equal(done.events[0].orderRef,ref);
+    assert.equal(done.events[0].orderRef,'S00044');
+    assert.equal(done.orders[0].ref,'S00044');
+    assert.ok(!JSON.stringify(done).includes(ref));
     assert.equal(done.events[0].total,635000);
     assert.equal(done.points,2);
     assert.deepEqual(await current(),done);

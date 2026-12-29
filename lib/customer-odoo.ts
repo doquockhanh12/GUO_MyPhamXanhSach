@@ -1,7 +1,7 @@
 import 'server-only';
 import {otpLifetimeSeconds} from '@/lib/customer-otp';
 import {syncBuyer,tagId} from '@/lib/customer-directory';
-import {odooApi} from '@/lib/odoo';
+import {odooApi,saleNumber} from '@/lib/odoo';
 import type {Profile, Purchases} from '@/lib/customer';
 
 // Only fixed server-side requests. Never accept a model, partner id, domain or URL
@@ -134,7 +134,7 @@ export async function purchases(profile:Profile):Promise<Purchases>{
   if(!Number.isSafeInteger(partner))throw new Error('Invalid customer');
   const [orders,ledger]=await Promise.all([
     read('sale.order',[['partner_id','=',partner],'|',['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']],
-      ['id','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id'],50),
+      ['id','name','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id'],50),
     read('x_guo_customer_care',[['x_studio_partner_id','=',partner],['x_studio_event_type','in',['Earn','Redeem']]],
       ['x_studio_points','x_studio_date','x_studio_event_type','x_studio_coupon','x_studio_status','x_studio_sale_order'],1001,'x_studio_date desc, id desc')
   ]);
@@ -145,8 +145,9 @@ export async function purchases(profile:Profile):Promise<Purchases>{
   const delivered=new Set<number>();
   const visible:Purchases['orders']=[];
   for(const o of orders){
-    const ref=str(o.x_guo_web_ref)||str(o.client_order_ref);
-    if(!/^(GUO-[A-F0-9]{16}|WC-\d+)$/.test(ref))continue;
+    const key=str(o.x_guo_web_ref)||str(o.client_order_ref);
+    const ref=/^GUO-[A-F0-9]{16}$/.test(key) ? saleNumber(o.name) : /^WC-\d+$/.test(key) ? key : null;
+    if(!ref)continue;
     const status=o.state==='cancel'?'Đã hủy':o.state!=='sale'?(o.x_guo_dispatched_id?'Chờ xác nhận':'Đã tiếp nhận'):
       o.delivery_status==='full'?'Đã giao đủ':o.delivery_status==='partial'?'Đã giao một phần':'Đã xác nhận';
     const row={ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'};

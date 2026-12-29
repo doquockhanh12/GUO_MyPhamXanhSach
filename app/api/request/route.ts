@@ -3,7 +3,7 @@ import {validCustomerEmail} from '@/lib/customer-email';
 import {createHash} from 'node:crypto';
 import catalog from '@/data/catalog.json';
 import {getCheckoutSnapshot} from '@/lib/odoo-prices';
-import {submitLead, type Delivery, type Lead} from '@/lib/odoo';
+import {receiptNumber, submitLead, type Delivery, type Lead} from '@/lib/odoo';
 
 export const runtime = 'nodejs';
 
@@ -99,7 +99,7 @@ type Rejection = {code: keyof typeof issues; variantId: string};
 
 // Validate after idempotency and rate limiting. Neither stock levels nor API
 // credentials leave the server. A CRM request does not reserve inventory.
-async function deliver({lead, requestId, lines}: ReturnType<typeof parseRequest>): Promise<Delivery | Rejection> {
+async function deliver({lead, requestId, reference, lines}: ReturnType<typeof parseRequest>): Promise<Delivery | Rejection | {number: string | null}> {
   if (!lines.length) return submitLead(lead, requestId);
   const {catalogue, checkStock} = await getCheckoutSnapshot();
   const products = new Map(catalogue.map(product => [product.id, product]));
@@ -119,7 +119,9 @@ async function deliver({lead, requestId, lines}: ReturnType<typeof parseRequest>
   items.push(`Tạm tính chưa gồm phí giao hàng: ${prices.format(total)}`);
   // These are validated catalog values. Never parse customer-supplied notes as lines.
   const x_guo_items = lines.map(row => [row.variantId, row.quantity, row.price].join('|')).join('\n');
-  return submitLead({...lead, x_guo_items, description: [lead.description, ...items].join('\n')}, requestId);
+  const result = await submitLead({...lead, x_guo_items, description: [lead.description, ...items].join('\n')}, requestId);
+  if (result !== 'created') return result;
+  return {number: await receiptNumber(reference, lead.email_from)};
 }
 
 // This layer coalesces concurrent calls within one warm Vercel instance.
@@ -193,6 +195,11 @@ export async function POST(request: Request) {
   }
   const outcome = await delivery.result;
   if (typeof outcome === 'object') {
+    if ('number' in outcome) {
+      return Response.json({ok: true, reference: outcome.number}, {
+        headers: {'Cache-Control': 'private, no-store', Vary: 'Cookie'},
+      });
+    }
     if (deliveries.get(requestId) === delivery) deliveries.delete(requestId);
     return failure(issues[outcome.code], outcome.code === 'INVENTORY_UNAVAILABLE' ? 503 : 409, outcome);
   }
@@ -201,6 +208,7 @@ export async function POST(request: Request) {
     return failure('Hệ thống GUO chưa tiếp nhận được yêu cầu. Vui lòng thử lại sau.', 503);
   }
   if (outcome === 'uncertain') {
+    if (parsed.lines.length) return failure('Chưa xác nhận được kết quả. Vui lòng kiểm tra mục Đơn hàng trong tài khoản trước khi gửi lại.', 504);
     return failure(`Chưa nhận được xác nhận. Vui lòng liên hệ GUO với mã ${reference} trước khi gửi lại.`, 504);
   }
   return Response.json({ok: true, reference}, {headers: {'Cache-Control': 'no-store'}});

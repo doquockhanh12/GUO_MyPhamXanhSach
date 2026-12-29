@@ -9,6 +9,7 @@ const read=(key=bearer,id=ref)=>GET(new Request('https://store.example/api/order
 test('Only the assignee or a manager can read a single web order. No catalog credentials.', async()=>{
  process.env.ODOO_URL=site;
  process.env.ODOO_PRICES_API_KEY='must-never-be-used';
+ let short=false;
  let groups=new Set(['sales_team.group_sale_salesman']),rows=[sale],calls=0;
  globalThis.fetch=async(url,opts)=>{
   calls++;
@@ -18,7 +19,7 @@ test('Only the assignee or a manager can read a single web order. No catalog cre
   const data=JSON.parse(opts.body);
   if(url.endsWith('/res.users/context_get'))return Response.json({uid:2});
   if(url.endsWith('/res.users/has_group')){assert.deepEqual(data.ids,[2]);return Response.json(groups.has(data.group_ext_id))}
-  assert.ok(url.endsWith('/sale.order/search_read'));assert.deepEqual(data.domain,[['x_guo_web_ref','=',ref]]);
+  assert.ok(url.endsWith('/sale.order/search_read'));assert.deepEqual(data.domain,short?[['name','=','S00010'],['x_guo_web_ref','=like','GUO-%']]:[['x_guo_web_ref','=',ref]]);
   assert.ok(data.fields.includes('x_guo_dispatched_id'));
   return Response.json(rows);
  };
@@ -27,6 +28,11 @@ test('Only the assignee or a manager can read a single web order. No catalog cre
  assert.equal(calls,0);
  let r=await read();assert.match(r.headers.get('cache-control'),/no-store/);
  assert.deepEqual(await r.json(),{reference:ref,state:'draft',quotation:'S00010',assignedTo:{id:2,name:'Sales A'}});
+ short=true;
+ assert.deepEqual(await (await read(bearer,'S00010')).json(),{reference:'S00010',state:'draft',quotation:'S00010',assignedTo:{id:2,name:'Sales A'}});
+ rows=[{...sale,x_guo_web_ref:false}];assert.equal((await read(bearer,'S00010')).status,409);
+ rows=[{...sale,user_id:[3,'Sales B'],x_guo_dispatched_id:[3,'Sales B']}];assert.equal((await read(bearer,'S00010')).status,404);
+ short=false;
  rows=[{...sale,x_guo_dispatched_id:false}];assert.equal((await read()).status,404);
  rows=[{...sale,user_id:[3,'Sales B']}];assert.equal((await read()).status,404);
  rows=[{...sale,user_id:[3,'Sales B'],x_guo_dispatched_id:[3,'Sales B']}];assert.equal((await read()).status,404);

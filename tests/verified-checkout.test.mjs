@@ -45,7 +45,7 @@ test('Registration, OTP, session rotation, same-email checkout, retry and logout
   const order={kind:'order',requestId:randomUUID(),name:'Người nhận',phone:'0900000000',
     address:'Địa chỉ thử nghiệm',email,lines:[{productId:product.id,variantId:variant.id,quantity:1,price:variant.price}]};
   let code;
-  const sales=[];
+  const sales=[], reads=[]; let reply=[{name:'S00034'}];
   globalThis.fetch=async (uri,opts)=>{
     assert.equal(uri.origin,'https://guo-crm.example.test');
     switch(uri.pathname){
@@ -56,6 +56,16 @@ test('Registration, OTP, session rotation, same-email checkout, retry and logout
         assert.equal(values.email_to,email);
         code=values.body_html.match(/<strong>(\d{8})<\/strong>/)[1];
         return Response.json(2);
+      }
+      case '/json/2/sale.order/search_read':{
+        const query=JSON.parse(opts.body);
+        reads.push(query);
+        assert.equal(opts.headers.get('authorization'),'Bearer unit-test');
+        assert.deepEqual(query.domain,[['x_guo_web_ref','=',sales.at(-1).get('name').slice(1,21)],['x_guo_confirm_email','=',email]]);
+        assert.deepEqual(query.fields,['name']);
+        assert.equal(query.limit,2);
+        if(reply===null)throw Error('Read interrupted');
+        return Response.json(reply);
       }
       case '/tu-van':return new Response('<form data-model_name="crm.lead" action="/website/form/"><input type="hidden" value="2" name="team_id"></form>');
       case '/website/form/crm.lead':sales.push(opts.body);return Response.json({id:1});
@@ -74,7 +84,9 @@ test('Registration, OTP, session rotation, same-email checkout, retry and logout
   assert.equal(sales.length,0);
   const send=()=>post(checkout,order,verified);
   const first=await send();
-  assert.equal(first.status,200,await first.text());
+  assert.equal(first.status,200);
+  assert.deepEqual(await first.json(),{ok:true,reference:'S00034'});
+  assert.equal(reads.length,1);
   assert.equal((await send()).status,200);
   assert.equal(sales.length,1);
   assert.equal(sales[0].get('x_guo_buyer_email'),email);
@@ -82,6 +94,13 @@ test('Registration, OTP, session rotation, same-email checkout, retry and logout
   assert.equal((await auth('logout',verified)).status,200);
   await reject(verified,401);
   const fresh=getCookie(await auth('login','',{password}));
-  assert.equal((await post(checkout,order,fresh)).status,200);
+  assert.deepEqual(await (await post(checkout,order,fresh)).json(),{ok:true,reference:'S00034'});
   assert.equal(sales.length,1);
+  assert.equal(reads.length,1);
+  for(reply of [null,[{name:'S00035'},{name:'S00036'}],[{name:'Internal notes'}],[]]){
+    const next={...order,requestId:randomUUID()},before=sales.length;
+    for(let retry=0;retry<2;retry++)
+      assert.deepEqual(await (await post(checkout,next,fresh)).json(),{ok:true,reference:null});
+    assert.equal(sales.length,before+1);
+  }
 });

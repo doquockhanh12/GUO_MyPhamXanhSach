@@ -12,7 +12,8 @@ export async function GET(request: Request) {
   if (!/^Bearer [A-Za-z0-9._~-]{24,256}$/i.test(bearer)) return response({error:'UNAUTHORIZED'},401);
   const params = new URL(request.url).searchParams;
   const ref = params.get('reference') || '';
-  if (!/^GUO-[A-F0-9]{16}$/.test(ref) || params.getAll('reference').length !== 1) {
+  const short = /^S[0-9]{5,15}$/.test(ref);
+  if ((!short && !/^GUO-[A-F0-9]{16}$/.test(ref)) || params.getAll('reference').length !== 1) {
     return response({error:'INVALID_REFERENCE'},400);
   }
   if (process.env.ODOO_URL?.replace(/\/$/,'')!==site) return response({error:'UNAVAILABLE'},503);
@@ -32,11 +33,12 @@ export async function GET(request: Request) {
     const sales = await rpc('res.users/has_group',{ids:[uid],group_ext_id:'sales_team.group_sale_salesman'});
     if (sales!==true) return response({error:'FORBIDDEN'},403);
     const rows = await rpc('sale.order/search_read',{
-      domain:[['x_guo_web_ref','=',ref]],fields:['name','user_id','x_guo_dispatched_id','state','x_guo_web_ref'],limit:2,
+      domain:short ? [['name','=',ref],['x_guo_web_ref','=like','GUO-%']] : [['x_guo_web_ref','=',ref]],
+      fields:['name','user_id','x_guo_dispatched_id','state','x_guo_web_ref'],limit:2,
     });
     if (!Array.isArray(rows)) throw new Error('ODOO');
     if (rows.length===0) return response({error:'NOT_FOUND'},404);
-    if (rows.length!==1 || rows[0].x_guo_web_ref!==ref) return response({error:'AMBIGUOUS'},409);
+    if (rows.length!==1 || (short ? rows[0].name!==ref || !/^GUO-[A-F0-9]{16}$/.test(rows[0].x_guo_web_ref) : rows[0].x_guo_web_ref!==ref)) return response({error:'AMBIGUOUS'},409);
     // Draft orders initially belong to the sales manager. Only a dispatch
     // performed by the GUO action makes a salesperson the actual recipient.
     const {user_id: owner,x_guo_dispatched_id: staff,name,state}=rows[0];

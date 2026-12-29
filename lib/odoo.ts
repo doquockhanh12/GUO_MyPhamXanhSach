@@ -103,3 +103,37 @@ export async function submitLead(lead: Lead, requestId: string): Promise<Deliver
     return 'unavailable';
   }
 }
+
+// A GUO request ID is a transport key. Only Odoo issues the public order number.
+export function saleNumber(value: unknown): string | null {
+  return typeof value === 'string' && /^S[0-9]{5,15}$/.test(value) ? value : null;
+}
+
+// This runs only AFTER the CRM has accepted a verified checkout. Never replay
+// the write or ask the buyer to place another order if this read times out.
+export async function receiptNumber(transport: string, buyer: string): Promise<string | null> {
+  if (!/^GUO-[A-F0-9]{16}$/.test(transport) || !buyer) return null;
+  try {
+    const api = odooApi(process.env.ODOO_CUSTOMER_API_KEY?.trim() || process.env.ODOO_API_KEY?.trim());
+    if (!api) return null;
+    const body = JSON.stringify({
+      domain: [['x_guo_web_ref', '=', transport], ['x_guo_confirm_email', '=', buyer]],
+      fields: ['name'], limit: 2,
+    });
+    const signal = AbortSignal.timeout(3500);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 250));
+      const res = await fetch(new URL('/json/2/sale.order/search_read', api.site), {
+        method: 'POST', headers: api.headers, body, redirect: 'error', cache: 'no-store', signal,
+      });
+      if (!res.ok) {
+        if (res.status >= 500) continue;
+        return null;
+      }
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length > 1) return null;
+      if (rows.length === 1) return saleNumber(rows[0]?.name);
+    }
+  } catch { /* The buyer can also see the number in order history. */ }
+  return null;
+}
