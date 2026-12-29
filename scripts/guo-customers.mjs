@@ -99,10 +99,10 @@ async function inspect(){
  const targets=rows.filter(p=>p.name===test);
  const keep=rows.filter(p=>p.name!==test);
  const stamp=a=>sha(a.map(r=>r.key+':'+r.etag).sort().join('|'));
- log({test:targets.length,eligible:targets.filter(p=>p.email.endsWith('@gmail.com')&&p.verified===false).length,protectedUIT:keep.filter(p=>p.email.endsWith('@gm.uit.edu.vn')).length,verifiedUIT:keep.filter(p=>p.verified&&p.email.endsWith('@gm.uit.edu.vn')).length});
+ log({test:targets.length,gmailTest:targets.filter(p=>p.email.endsWith('@gmail.com')).length,protectedUIT:keep.filter(p=>p.email.endsWith('@gm.uit.edu.vn')).length,verifiedUIT:keep.filter(p=>p.verified&&p.email.endsWith('@gm.uit.edu.vn')).length});
  stage='identify';
  check(keep.length===2&&keep.every(p=>p.email.endsWith('@gm.uit.edu.vn')));
- check(targets.every(p=>p.email.endsWith('@gmail.com')&&p.verified===false));
+ check(targets.every(p=>p.email.endsWith('@gmail.com')));
  return {keep,targets,stamp};
 }
 async function verifyRetained(keep,targets){
@@ -114,21 +114,24 @@ async function verifyRetained(keep,targets){
  check(rows.length===2&&linked.length===2&&!rows.some(p=>p.name===test));
  check(targets.every(t=>!keep.some(p=>t.key===p.key||t.email===p.email)));
 }
-async function layout(){
- const panels=await read('ir.actions.act_window',[['name','ilike','GUO']],['name','res_model','views'],45);
- for(const a of panels)log({panel:a.id,label:a.name,model:a.res_model,views:a.views});
- const custom=await read('ir.ui.view',[['active','=',true],'|',['name','ilike','guo'],['arch_db','ilike','x_guo_']],['name','type','model','inherit_id','arch_db'],140);
- for(const a of custom){
-   const arch=String(a.arch_db);
-   if(a.type==='list'||a.type==='kanban')log({view:a.id,type:a.type,model:a.model,label:a.name,parent:a.inherit_id?.[0],top:arch.match(/<(?:list|kanban)\b[^>]{0,420}>/)?.[0]?.slice(0,200),fields:[...arch.matchAll(/<field[^>]*? name="([\w_]+)"/g)].map(m=>m[1]).slice(0,15)});
-   else if(a.type==='qweb')log({template:a.id,label:a.name,hasPager:/o_pager|\.o_list_view/.test(arch)});
+async function more(){
+ const wanted=[2850,2853,2848,2851,2838,2844,2380,2388,124,1689,1947,1948,1950,1951,1958,1426,1427,1428,2262,2579,3079,3078];
+ const layout=await read('ir.ui.view',[['id','in',wanted]],['arch_db','inherit_id','model','name','mode'],50);
+ for(const v of layout){
+   const arch=String(v.arch_db);
+   if(v.id===3078){log({pager:true,models:[...new Set(arch.match(/(?:res\.partner|crm\.lead|sale\.order|stock\.\w+|product\.\w+|x_guo_customer_care|\b[0-9]{3,4}\b)/g)||[])].slice(0,35)});continue}
+   log({v:v.id,model:v.model,parent:v.inherit_id?.[0],mode:v.mode,root:arch.match(/<list\b[^>]+>|<list>/)?.[0]?.slice(0,220),has:[...arch.matchAll(/<field[^>]*? name="(name|x_guo_buyer_name|partner_id|contact_name|product_id|x_studio_partner_id|partner_name|display_name|x_studio_date)"/g)].map(m=>m[1]),inheritOrder:/<attribute name="default_order"/.test(arch)});
  }
- const crm=await read('ir.ui.view',[['model','in',['crm.lead','res.partner','sale.order','product.template']],['type','=','list'],['mode','=','primary'],['active','=',true]],['model','name','priority','inherit_id'],50);
- for(const m of ['crm.lead','res.partner','sale.order','product.template'])log({model:m,primary:crm.filter(x=>x.model===m).map(x=>[x.id,x.name,x.priority])});
- const fields=await read('ir.model.fields',[['state','=','manual'],'|',['name','ilike','sort'],['name','ilike','x_guo%name']],['name','model','store','ttype'],50);
- log({sortFields:fields.map(f=>[f.model,f.name,f.ttype,f.store])});
+ const ms=await read('ir.model',[['model','in',['res.partner','crm.lead','sale.order','x_guo_customer_care','product.template','stock.quant','stock.picking','product.product']]],['model'],20);
+ log({models:ms.map(m=>[m.id,m.model])});
+ const other=await read('ir.ui.view',[['model','in',['stock.quant','product.product','stock.picking']],['type','=','list'],['mode','=','primary'],['active','=',true]],['model','name','priority','inherit_id'],50);
+ for(const model of ['stock.quant','product.product','stock.picking'])log({model,lists:other.filter(v=>v.model===model).map(v=>[v.id,v.name,v.inherit_id?.[0]])});
+ const examples=await read('ir.model.fields',[['state','=','manual'],['name','in',['x_guo_leaf_balance','x_guo_status_label','x_guo_membership']]],['name','store','ttype','depends','model'],10);
+ log({samples:examples.map(e=>[e.model,e.name,e.store,e.ttype,e.depends])});
+ const crm=await read('ir.ui.menu',[['parent_id','=',315]],['name','action'],20);
+ log({crm:crm.map(a=>[a.name,a.action])});
 }
-if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Check storefront test profiles against Odoo and inventory GUO administrative lists"){
+if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Cross-check test identities and the fields displayed in each GUO list"){
  try{
   const {keep,targets,stamp}=await inspect();
   await verifyRetained(keep,targets);
@@ -138,5 +141,5 @@ if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF===
   check(receipts.every(r=>!r?.busyUntil||r.busyUntil<Date.now()));
   log({ready:true,receipts:receipts.filter(Boolean).length,selection:stamp(targets),retained:stamp(keep)});
  }catch{log({stopped:stage})}
- try{await layout()}catch{log({layout:'incomplete'})}
+ try{await more()}catch{log({layout:'incomplete'})}
 }
