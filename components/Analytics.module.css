@@ -55,6 +55,9 @@
 }
 
 @media (max-width: 480px) {
+  body:has(:global(.shop-footer)) .notice {
+    width: min(378px, calc(100vw - 84px));
+  }
   .notice {
     padding: 12px 14px;
     font-size: 12px;

@@ -311,6 +311,19 @@ html:has(.shop-dialog[open], .shop-viewer[open]) { overflow: hidden; }
 .shop-footer-inner { display: flex; align-items: center; gap: 14px 36px; padding-block: 40px; font-size: 14px; flex-wrap: wrap; }
 .shop-footer .guo-logo { margin-right: auto; }
 .shop-project-note { margin: 0; padding: 0 20px 24px; text-align: center; font-size: 12px; line-height: 1.7; }
+.guo-shop .shop-back-top {
+  position: fixed; z-index: 60;
+  right: max(clamp(16px, 2vw, 30px), env(safe-area-inset-right));
+  bottom: calc(clamp(16px, 2vw, 28px) + env(safe-area-inset-bottom));
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  color: white; background: var(--guo-plum); box-shadow: 0 4px 16px #4c2c4538;
+}
+.guo-shop .shop-back-top:hover { background: var(--guo-berry); color: white; }
+.guo-shop .shop-back-top svg { stroke-width: 2; }
+@media (max-width: 840px) {
+  .guo-shop .shop-back-top { width: 44px; height: 44px; }
+  .shop-project-note { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
 
 @media (min-width: 1650px) {
   .shop-hero-image { width: min(58%, 1030px); right: max(0px, 50% - 890px); }

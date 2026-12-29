@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, ChevronDown, Heart, Leaf, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
+import { ArrowRight, ArrowUp, ChevronDown, Heart, Leaf, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCustomer } from "./Customer";
 import { useCart } from "@/components/Cart";
 import { trackSelect } from "@/lib/analytics";
@@ -217,6 +217,26 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
   );
 }
 
+function BackToTop() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const update = () => setVisible(window.scrollY > 280);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  if (!visible) return null;
+  return (
+    <button type="button" className="shop-back-top" aria-label="Lên đầu trang" onClick={() => {
+      document.querySelector<HTMLElement>(".shop-header .guo-logo")?.focus({ preventScroll: true });
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
+    }}>
+      <ArrowUp size={24} aria-hidden />
+    </button>
+  );
+}
+
 export function ShopFooter({ onBrowse }: Pick<Props, "onBrowse">) {
   return (
     <footer className="shop-footer">
@@ -226,9 +246,9 @@ export function ShopFooter({ onBrowse }: Pick<Props, "onBrowse">) {
         <button onClick={() => onBrowse("yeu-thich")}>Yêu thích</button>
         <button onClick={() => consult()}>Liên hệ tư vấn</button>
         <button onClick={() => window.dispatchEvent(new Event("guo-consent"))}>Quyền riêng tư</button>
-        <a href="#trang-chu">Lên đầu trang ↑</a>
       </div>
       <p className="shop-project-note">Website thực hành thuộc đồ án EC213. Yêu cầu được ghi nhận trong hệ thống Odoo phục vụ học tập.</p>
+      <BackToTop />
     </footer>
   );
 }
