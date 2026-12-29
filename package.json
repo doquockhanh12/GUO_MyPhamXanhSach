@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "postbuild": "node scripts/guo-customers.mjs --split",
     "build": "npm test && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
