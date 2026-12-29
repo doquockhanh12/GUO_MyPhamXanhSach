@@ -55,13 +55,15 @@ globalThis.fetch=async (url,opts)=>{
   }
   if(path==='res.company/search_read')return Response.json([{id:1}]);
   if(path==='mail.template/send_mail'){
+    assert.deepEqual(data.context,{lang:'vi_VN',tz:'Asia/Ho_Chi_Minh'});
     assert.deepEqual(data.ids,[50]);assert.equal(data.res_id,1);assert.equal(data.force_send,true);assert.equal(data.raise_exception,true);
     const v=data.email_values;
     assert.equal(v.email_to,email);assert.equal(v.email_cc,false);assert.equal(v.auto_delete,true);
     assert.deepEqual(v.recipient_ids,[[6,0,[]]]);assert.deepEqual(v.recipient_cc_ids,[[6,0,[]]]);assert.deepEqual(v.attachment_ids,[[6,0,[]]]);
     assert.equal(v.model,false);assert.equal(v.res_id,false);
     code=v.body_html.match(/<strong>(\d{8})<\/strong>/)[1];
-    if(createFailure)return Response.json({error:{data:{name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code}}},{status:500});
+    if(createFailure)return Response.json({name:'odoo.exceptions.AccessError',message:'Access denied for '+email+' '+code,
+      debug:'File "/private/'+email+'/mail_mail.py", line 123, in create\n'+code+' test-only',arguments:[email,code]},{status:500});
     return Response.json(111);
   }
   if(path==='res.partner/search_read'){
@@ -185,6 +187,8 @@ test('Failed mail template send never retries a write and logs only safe categor
     await assert.rejects(sendCustomerCode(email,'12345678',false),/CRM unavailable/);
     assert.deepEqual(calls.slice(before).map(c=>c.path),['mail.template/search_read','res.company/search_read','mail.template/send_mail']);
     assert.match(logs.join(' '),/access-denied/);
+    assert.match(logs.join(' '),/mail_mail:123/);
+    assert.doesNotMatch(logs.join(' '),/private|Access denied for/);
     assert.doesNotMatch(logs.join(' '),/same\.admin@example\.test|12345678|test-only/);
   }finally{createFailure=false;console.warn=warn;}
 });
