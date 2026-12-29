@@ -1,6 +1,6 @@
 "use client";
 import {useState,useEffect,type FormEvent} from "react";
-import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,Leaf,LogOut,Package,Ticket,UserRound} from "lucide-react";
+import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,Leaf,LogOut,Package,RefreshCw,Ticket,UserRound} from "lucide-react";
 import {customerRequest,listenSession,notifySession} from "@/components/Customer";
 import type {Profile,Purchases} from "@/lib/customer";
 import s from "./account.module.css";
@@ -22,14 +22,21 @@ function Password({repeat=false,login=false}:{repeat?:boolean;login?:boolean}){
 function Code(){
   return <label>Mã xác minh<input name="code" required pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" inputMode="numeric" placeholder="8 chữ số trong email"/></label>;
 }
-function History({history,tab}:{history:Purchases,tab:string}){
+function History({history,tab,refresh,updating}:{history:Purchases,tab:string,refresh:()=>void,updating:boolean}){
   const orders=tab==="orders", list=history.events.filter(e=>e.type===(tab==="leaves"?"Earn":"Redeem"));
   return <>
-    <h2>{orders?"Đơn hàng của tôi":tab==="leaves"?"Lịch sử tích Lá":"Lịch sử đổi voucher"}</h2>
+    <div className={s.historyHead}>
+      <h2>{orders?"Đơn hàng của tôi":tab==="leaves"?"Lịch sử tích Lá":"Lịch sử đổi voucher"}</h2>
+      <button type="button" className={s.text} disabled={updating} onClick={refresh}>
+        <RefreshCw size={15} aria-hidden/>{updating?"Đang cập nhật…":"Cập nhật"}
+      </button>
+    </div>
     {orders?(history.orders.length?history.orders.map(o=><div className={s.row} key={o.ref}>
-      <div><b>{o.ref}</b><small>{date(o.date)} · {o.status}</small></div><b>{cash.format(o.total)}</b>
+      <div><b>{o.ref}</b><small>{date(o.date)} · {o.status}</small>
+        {o.earned!==undefined&&<small className={s.award}>{o.earned>0?"+"+o.earned:"0"} Lá</small>}
+      </div><b>{cash.format(o.total)}</b>
     </div>):<p>Chưa có đơn hàng.</p>):(list.length?list.map((e,i)=><div className={s.row} key={i}>
-      <div><b>{e.type==="Earn"?"Tích Lá":e.code||"Đổi voucher"}</b><small>{date(e.date)}{e.type==="Redeem"?e.status==="Used"?" · Đã dùng":e.status==="Expired"?" · Hết hạn":"":""}</small></div>
+      <div><b>{e.type==="Earn"?e.orderRef||"Tích Lá":e.code||"Đổi voucher"}</b><small>{date(e.date)}{e.total!==undefined?" · "+cash.format(e.total):""}{e.type==="Redeem"?e.status==="Used"?" · Đã dùng":e.status==="Expired"?" · Hết hạn":"":""}</small></div>
       <b>{e.points>0?"+":""}{e.points} Lá</b>
     </div>):<p>Không có dữ liệu.</p>)}
   </>;
@@ -42,11 +49,13 @@ export default function MyAccount(){
   const [error,fail]=useState(""),[note,info]=useState("");
   const [sent,sending]=useState(false);
   const [history,records]=useState<Purchases>(),[issue,show]=useState("");
-  const [retry,again]=useState(0);
+  const [retry,again]=useState(0),[updating,setUpdating]=useState(false);
+  const refresh=()=>again(n=>n+1);
   useEffect(()=>{
     let alive=true;
     const readMode=()=>{
       const hash=window.location.hash;
+      if(hash==="#don-hang")choose("orders");
       change(hash==="#dang-ky"?"register":hash==="#quen-mat-khau"?"reset-send":"login");
       fail("");info("");
     };
@@ -57,12 +66,23 @@ export default function MyAccount(){
     return ()=>{alive=false;stop();window.removeEventListener("hashchange",readMode);};
   },[]);
   useEffect(()=>{
-    records(undefined);show("");
-    if(!profile?.verified)return;
+    if(!profile?.verified){records(undefined);show("");setUpdating(false);return;}
     let alive=true;
-    void customerRequest(undefined,true).then(r=>{if(alive){records(r.history);show(r.error||"");}});
+    setUpdating(true);show("");
+    void customerRequest(undefined,true).then(r=>{
+      if(!alive)return;
+      records(r.history);show(r.error||"");setUpdating(false);
+    });
     return ()=>{alive=false;};
   },[profile?.verified,profile?.email,retry]);
+  useEffect(()=>{
+    if(!profile?.verified||tab==="details")return;
+    // Recheck after returning from another tab, e.g. the confirmation email.
+    // Do not poll Odoo in the background.
+    const resume=()=>{if(document.visibilityState==="visible")again(n=>n+1);};
+    document.addEventListener("visibilitychange",resume);
+    return ()=>document.removeEventListener("visibilitychange",resume);
+  },[profile?.verified,tab]);
   function switchMode(next:FormMode){
     if(busy)return;
     change(next);info("");fail("");
@@ -83,9 +103,10 @@ export default function MyAccount(){
       set(result.profile);sending(false);notifySession();
       if(action==="logout"){
         choose("details");change("login");address("");records(undefined);info("Bạn đã đăng xuất khỏi GUO.");
+        window.history.replaceState(null,"","/tai-khoan");
       }else if(action==="edit")info("Đã lưu thông tin nhận hàng.");
       else {
-        window.history.replaceState(null,"","/tai-khoan");
+        window.history.replaceState(null,"",tab==="orders"?"/tai-khoan#don-hang":"/tai-khoan");
         info(action==="register"?"Đã tạo tài khoản GUO.":action==="verify"?"Đã xác minh email.":action==="reset"?"Đã cập nhật mật khẩu.":"");
       }
     }
@@ -139,7 +160,11 @@ export default function MyAccount(){
           {history&&<div className={s.rewards}><Leaf size={24}/><strong>{history.points} Lá</strong><span>{history.rank}</span></div>}
           <nav aria-label="Trang cá nhân">
             {([["details","Thông tin cá nhân",UserRound],["orders","Đơn hàng",Package],["leaves","Tích Lá",Leaf],["vouchers","Voucher",Ticket]] as const).map(([id,label,Icon])=>
-              <button key={id} aria-pressed={tab===id} onClick={()=>{choose(id);fail("");info("");}}><Icon size={19}/>{label}</button>)}
+              <button key={id} aria-pressed={tab===id} onClick={()=>{
+                choose(id);fail("");info("");
+                window.history.replaceState(null,"",id==="orders"?"/tai-khoan#don-hang":"/tai-khoan");
+                if(id!=="details"&&profile.verified&&!updating)refresh();
+              }}><Icon size={19}/>{label}</button>)}
           </nav>
         </aside>
         <div className={s.panel}>
@@ -159,7 +184,7 @@ export default function MyAccount(){
               <label>Địa chỉ giao hàng<textarea rows={2} name="address" autoComplete="street-address" minLength={6} maxLength={400} defaultValue={profile.address} placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"/></label>
               <p className={s.hint}>GUO sẽ điền sẵn thông tin này khi bạn đặt hàng. Bạn có thể đổi người nhận cho từng đơn.</p>
               <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":"Lưu thay đổi"}</button>
-            </form></>:history?<History history={history} tab={tab}/>:profile.verified?(issue?<><p role="alert">{issue}</p><button className={s.text} onClick={()=>again(n=>n+1)}>Thử lại</button></>:<p>Đang tải dữ liệu…</p>):null}
+            </form></>:profile.verified?(history?<History history={history} tab={tab} refresh={refresh} updating={updating}/>:issue?<><p role="alert">{issue}</p><button className={s.text} onClick={refresh}>Thử lại</button></>:<p>Đang tải dữ liệu…</p>):null}
         </div>
       </div>
     </section>}

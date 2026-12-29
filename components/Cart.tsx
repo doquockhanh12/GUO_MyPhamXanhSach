@@ -33,7 +33,7 @@ type CartContextValue = {
 
 type RequestKind = "order" | "consultation";
 type Screen = "cart" | RequestKind;
-type Receipt = { kind: RequestKind; reference: string };
+type Receipt = { kind: RequestKind; reference: string; canTrack: boolean };
 type StoredLine = { productId: string; variantId: string; quantity: number };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -49,7 +49,8 @@ function consultationNote(event: Event, products: ReadonlyMap<string, Product>) 
   if (!product) return "";
   const option = product.variants.find(variant => variant.id === detail.variantId);
   const choice = option && product.variants.length > 1 ? " (" + option.name + ")" : "";
-  return "Mình muốn được tư vấn về " + product.name + choice + ".";
+  // The CRM can disambiguate consultations about two sizes of the same item.
+  return "Mình muốn được tư vấn về " + product.name + choice + (option ? " · " + option.id : "") + ".";
 }
 
 export function useCart() {
@@ -345,7 +346,17 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
         refresh();
       }
       attempt.current = null;
-      setReceipt({ kind: screen, reference: result.reference });
+      if (!isOrder) {
+        // The customer can continue straight into checkout. Keep the three
+        // contact fields in this dialog only, never in cart storage or a URL.
+        const contact = new FormData();
+        contact.set("name", name);
+        contact.set("phone", phone);
+        contact.set("email", email);
+        setDraft(contact);
+      }
+      setReceipt({ kind: screen, reference: result.reference,
+        canTrack: !profile || profile.email.toLowerCase() === email.toLowerCase() });
     } catch {
       setNotice("Chưa nhận được xác nhận từ GUO. Hãy kiểm tra kết nối và gửi lại yêu cầu này.");
       return;
@@ -416,11 +427,22 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
               <div className={styles.message} role="status">
                 <span className={styles.emblem}><Check size={32} /></span>
                 <strong>Cảm ơn bạn đã chọn GUO</strong>
-                <p>Mã yêu cầu <b>{receipt.reference}</b></p>
+                <p>{receipt.kind === "order" ? "Mã đơn hàng" : "Mã tư vấn"} <b>{receipt.reference}</b></p>
                 <p>{receipt.kind === "order"
-                  ? "GUO sẽ liên hệ để xác nhận đơn hàng, phí giao hàng và cách thanh toán."
+                  ? "Đơn đang chờ xác nhận. GUO sẽ gửi email khi nhân viên xác nhận đơn."
                   : "GUO sẽ liên hệ theo số điện thoại bạn đã cung cấp để tư vấn sản phẩm."}</p>
-                <button type="button" className={styles.primary} onClick={close}>Tiếp tục mua sắm</button>
+                {receipt.kind === "order" && (!profile?.verified || !receipt.canTrack) &&
+                  <p>Dùng tài khoản GUO đã xác minh bằng email đặt hàng để xem đơn và Lá.</p>}
+                {receipt.kind === "order" && receipt.canTrack &&
+                  <a className={styles.primary} href="/tai-khoan#don-hang">Theo dõi đơn hàng <ArrowRight size={18}/></a>}
+                {receipt.kind === "consultation" && lines.length > 0 &&
+                  <button className={styles.primary} type="button" onClick={() => {
+                    setReceipt(null);
+                    setNote("");
+                    openCart();
+                  }}>Xem giỏ hàng <ShoppingBag size={18}/></button>}
+                <button type="button" className={(receipt.kind === "order" ? receipt.canTrack : lines.length > 0) ? styles.secondary : styles.primary}
+                  onClick={close}>Tiếp tục mua sắm</button>
               </div>
             ) : displayEmpty ? (
               <div className={styles.message}>

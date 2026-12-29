@@ -122,21 +122,41 @@ export async function purchases(profile:Profile):Promise<Purchases>{
   if(!Number.isSafeInteger(partner))throw new Error('Invalid customer');
   const [orders,ledger]=await Promise.all([
     read('sale.order',[['partner_id','=',partner],'|',['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']],
-      ['x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id'],50),
+      ['id','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id'],50),
     read('x_guo_customer_care',[['x_studio_partner_id','=',partner],['x_studio_event_type','in',['Earn','Redeem']]],
-      ['x_studio_points','x_studio_date','x_studio_event_type','x_studio_coupon','x_studio_status'],1001,'x_studio_date desc, id desc')
+      ['x_studio_points','x_studio_date','x_studio_event_type','x_studio_coupon','x_studio_status','x_studio_sale_order'],1001,'x_studio_date desc, id desc')
   ]);
   if(ledger.length>1000)throw new Error('Ledger limit');
-  return {
-    points:ledger.reduce((v,r)=>v+digits(r.x_studio_points),0),rank:rank(ledger),
-    orders:orders.flatMap(o=>{
-      const ref=str(o.x_guo_web_ref)||str(o.client_order_ref);
-      if(!/^(GUO-[A-F0-9]{16}|WC-\d+)$/.test(ref))return [];
-      const status=o.state==='cancel'?'Đã hủy':o.state!=='sale'?(o.x_guo_dispatched_id?'Chờ xác nhận':'Đã tiếp nhận'):
-        o.delivery_status==='full'?'Đã giao đủ':o.delivery_status==='partial'?'Đã giao một phần':'Đã xác nhận';
-      return [{ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'}];
-    }),
-    events:ledger.slice(0,50).map(r=>({type:str(r.x_studio_event_type),date:str(r.x_studio_date),points:digits(r.x_studio_points),
-      code:r.x_studio_event_type==='Redeem'?str(r.x_studio_coupon):'',status:str(r.x_studio_status)}))
-  };
+  // Join only against the verified buyer's own sales. Never send a relational
+  // field or its Odoo display name (which may contain staff details) to a client.
+  const byId=new Map<number,Purchases['orders'][number]>();
+  const delivered=new Set<number>();
+  const visible:Purchases['orders']=[];
+  for(const o of orders){
+    const ref=str(o.x_guo_web_ref)||str(o.client_order_ref);
+    if(!/^(GUO-[A-F0-9]{16}|WC-\d+)$/.test(ref))continue;
+    const status=o.state==='cancel'?'Đã hủy':o.state!=='sale'?(o.x_guo_dispatched_id?'Chờ xác nhận':'Đã tiếp nhận'):
+      o.delivery_status==='full'?'Đã giao đủ':o.delivery_status==='partial'?'Đã giao một phần':'Đã xác nhận';
+    const row={ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'};
+    visible.push(row);
+    if(typeof o.id==='number'&&Number.isSafeInteger(o.id)&&o.id>0){
+      byId.set(o.id,row);
+      if(o.state==='sale'&&o.delivery_status==='full')delivered.add(o.id);
+    }
+  }
+  const events:Purchases['events']=[];
+  for(const r of ledger){
+    const type=str(r.x_studio_event_type),points=digits(r.x_studio_points);
+    const link=r.x_studio_sale_order;
+    const id=Array.isArray(link)?link[0]:link;
+    const order=type==='Earn'&&typeof id==='number'?byId.get(id):undefined;
+    // Only a posted award counts. Do not calculate it again from today's rules.
+    if(order&&delivered.has(id)&&r.x_studio_status==='Delivered'&&points>=0&&order.earned===undefined){
+      order.earned=points;
+    }
+    if(events.length<50)events.push({type,date:str(r.x_studio_date),points,
+      code:type==='Redeem'?str(r.x_studio_coupon):'',status:str(r.x_studio_status),
+      ...(order?{orderRef:order.ref,total:order.total}:{})});
+  }
+  return {points:ledger.reduce((v,r)=>v+digits(r.x_studio_points),0),rank:rank(ledger),orders:visible,events};
 }

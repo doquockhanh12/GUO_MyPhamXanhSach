@@ -48,6 +48,10 @@
 .row small {display:block;color:var(--guo-muted);font-size:13px;margin-top:6px}
 .row b {font-weight:550}
 .row>b {color:var(--guo-teal);white-space:nowrap}
+.historyHead {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:18px}
+.historyHead h2 {margin:0}
+.historyHead .text {gap:6px;min-height:36px}
+.row .award {color:var(--guo-teal);font-weight:600}
 @media(max-width:760px){
   .main .top {height:70px}
   .main .access,.workspace {grid-template-columns:1fr}

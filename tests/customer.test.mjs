@@ -44,7 +44,7 @@ const cookie=(r,kind='customer')=>r.headers.getSetCookie().find(s=>s.startsWith(
 const request=(action,body={},cookies=admin,source=origin)=>POST(new Request(api,{method:'POST',headers:{origin:source,cookie:cookies,'content-type':'application/json'},body:JSON.stringify({action,...body})}));
 const read=(cookies=admin,history=false)=>GET(new Request(api+(history?'?view=history':''),{headers:{cookie:cookies}}));
 const calls=[];
-let code,contacts=[],createFailure=false,unsafeTemplate=false;
+let code,contacts=[],createFailure=false,unsafeTemplate=false,flowFixture;
 globalThis.fetch=async (url,opts)=>{
   assert.equal(url.origin,'https://crm.example.test');
   assert.equal(opts.headers.get('authorization'),'Bearer test-only');
@@ -77,11 +77,19 @@ globalThis.fetch=async (url,opts)=>{
   }
   if(path==='sale.order/search_read'){
     assert.deepEqual(data.domain[0],['partner_id','=',88]);
+    if(flowFixture){
+      assert.ok(data.fields.includes('id'));
+      return Response.json(flowFixture.orders);
+    }
     return Response.json([{x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
       {client_order_ref:'WC-123',state:'sale',delivery_status:'full'},{client_order_ref:'other'}]);
   }
   if(path==='x_guo_customer_care/search_read'){
     assert.deepEqual(data.domain[0],['x_studio_partner_id','=',88]);
+    if(flowFixture){
+      assert.ok(data.fields.includes('x_studio_sale_order'));
+      return Response.json(flowFixture.events);
+    }
     return Response.json([{x_studio_points:12,x_studio_event_type:'Earn'},{x_studio_points:-5,x_studio_event_type:'Redeem',x_studio_coupon:'DEMO'}]);
   }
   throw Error('Unexpected request');
@@ -159,6 +167,54 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
   contacts.push({email,id:89,name:'Another'});
   assert.equal((await read(verified,true)).status,503);
   assert.equal(calls.at(-1).path,'res.partner/search_read');
+});
+test('Track one GUO order through assignment, confirmation, split delivery and posted awards',async()=>{
+  const before=contacts;
+  contacts=[{email,id:88,name:'Buyer'}];
+  const ref='GUO-ABCD0123456789EF';
+  const order={id:9001,x_guo_web_ref:ref,amount_total:635000,state:'draft',date_order:'2026-12-29 05:10:20'};
+  const events=[];
+  flowFixture={orders:[order],events};
+  const current=async()=>{
+    const r=await read(verified,true);
+    assert.equal(r.status,200);
+    const {history}=await r.json();
+    assert.doesNotMatch(JSON.stringify(history),/employee|internal|9001|staff|partner_id|x_studio|@/);
+    return history;
+  };
+  try{
+    assert.equal((await current()).orders[0].status,'Đã tiếp nhận');
+    order.x_guo_dispatched_id=[18,'employee'];
+    assert.equal((await current()).orders[0].status,'Chờ xác nhận');
+    order.state='sale';
+    assert.equal((await current()).orders[0].status,'Đã xác nhận');
+    order.delivery_status='partial';
+    const split=await current();
+    assert.equal(split.orders[0].status,'Đã giao một phần');
+    assert.equal(split.points,0);
+    assert.equal(split.orders[0].earned,undefined);
+    order.delivery_status='full';
+    assert.equal((await current()).orders[0].earned,undefined);
+    events.push({x_studio_sale_order:[9001,'internal'],x_studio_points:2,x_studio_date:'2026-12-29',
+      x_studio_event_type:'Earn',x_studio_status:'Delivered'});
+    const done=await current();
+    assert.equal(done.orders[0].status,'Đã giao đủ');
+    assert.equal(done.orders[0].earned,2);
+    assert.equal(done.events[0].orderRef,ref);
+    assert.equal(done.events[0].total,635000);
+    assert.equal(done.points,2);
+    assert.deepEqual(await current(),done);
+    events.push({...events[0],x_studio_sale_order:[42,'internal'],x_studio_points:1});
+    events.push({...events[0],x_studio_event_type:'Redeem',x_studio_points:-1,x_studio_coupon:'OK'});
+    const both=await current();
+    assert.equal(both.events[1].orderRef,undefined);
+    assert.equal(both.events[2].orderRef,undefined);
+    assert.equal(both.events[2].code,'OK');
+    assert.equal(both.orders[0].earned,2);
+    order.state='cancel';
+    assert.equal((await current()).orders[0].status,'Đã hủy');
+    assert.equal((await current()).orders[0].earned,undefined);
+  }finally{contacts=before;flowFixture=undefined;}
 });
 test('Reset with a native Odoo code rotates sessions, with no duplicate send',async()=>{
   const original=Date.now;
