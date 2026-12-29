@@ -75,3 +75,26 @@ export function afterCartPurchase(lines: BasketLine[], submitted: CartLine[]) {
   return lines.map(line => ({ ...line, quantity: line.quantity - (purchased.get(line.variant.id) ?? 0) }))
     .filter(line => line.quantity > 0);
 }
+
+// A tab-scoped intent returns the shopper to review, never submits an order.
+// No personal details, authentication data or stale prices go into storage.
+export const checkoutKey = "guo.checkout.v1";
+export function checkoutIntent(direct: CartLine|null, cart: BasketLine[]) {
+  return JSON.stringify({direct:direct ? toStoredLine(direct) : null,
+    selected:direct ? [] : selectedCartLines(cart).map(toStoredLine)});
+}
+export function resumeCheckout(raw:string|null, cart:BasketLine[], products:ReadonlyMap<string,Product>) {
+  try {
+    if (!raw) return null;
+    const {direct,selected}=JSON.parse(raw);
+    if (direct) {
+      const [line]=restoreCart([direct],products);
+      if (!line || line.quantity!==direct.quantity || !line.selected) return null;
+      return {direct:line};
+    }
+    const current=selectedCartLines(cart);
+    if (direct!==null || !current.length || current.some(l=>l.variant.status!=="Còn hàng") ||
+        JSON.stringify(current.map(toStoredLine))!==JSON.stringify(selected)) return null;
+    return {direct:null};
+  } catch { return null; }
+}

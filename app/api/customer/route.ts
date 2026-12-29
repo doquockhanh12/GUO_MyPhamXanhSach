@@ -2,13 +2,14 @@ import {createHash,randomBytes,randomInt,scrypt,timingSafeEqual} from 'node:cryp
 import {otpLifetimeSeconds,otpResendSeconds} from '@/lib/customer-otp';
 import {validCustomerEmail} from '@/lib/customer-email';
 import {load,save,Conflict,type Account} from '@/lib/customer-store';
+import {session,sid,cookie} from '@/lib/customer-session';
 import {queueCustomerSync} from '@/lib/customer-reconcile';
 import {purchases,sendCustomerCode} from '@/lib/customer-odoo';
 import type {CustomerResponse,Profile} from '@/lib/customer';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-const sid='__Host-guo_customer', proof='__Host-guo_proof';
+const proof='__Host-guo_proof';
 const duration=7*86400;
 const hex=(n=32)=>randomBytes(n).toString('hex');
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -42,9 +43,6 @@ const failure=(msg:string,status=400)=>reply({error:msg},status);
 const busy=()=>failure('Có nhiều yêu cầu cùng lúc. Vui lòng thử lại sau ít phút.',429);
 const locked=()=>failure('Vui lòng đăng nhập lại để tiếp tục.',401);
 const invalid=()=>failure('Email hoặc mật khẩu chưa đúng.',401);
-function cookie(req:Request,name:string){
-  return (req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
-}
 function setCookie(res:Response,name:string,value:string,seconds:number){
   res.headers.append('Set-Cookie',name+'='+value+'; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age='+seconds);
   return res;
@@ -52,15 +50,6 @@ function setCookie(res:Response,name:string,value:string,seconds:number){
 function view(a:Account):Profile {
   const {name,email,phone,address,verified}=a;
   return {name,email,phone,address,verified};
-}
-async function session(req:Request){
-  const pair=cookie(req,sid);
-  if(!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(pair))return;
-  const [id,token]=pair.split('.');
-  const key='users/'+id;
-  const saved=await load<Account>(key);
-  const stamp=hash(token);
-  if(saved&&hash(saved.data.email)===id&&saved.data.sessions.some(s=>s.until>Date.now()&&equal(s.digest,stamp)))return {...saved,key,stamp};
 }
 async function signIn(a:Account,etag?:string){
   const token=hex(),id=hash(a.email);

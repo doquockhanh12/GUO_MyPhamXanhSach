@@ -129,6 +129,8 @@ function History({history,tab,refresh,updating}:{history:Purchases,tab:string,re
 }
 export default function MyAccount(){
   const [profile,set]=useState<Profile|null>();
+  const [checkout,showCheckout]=useState(false);
+  const accountUrl=checkout?"/tai-khoan?checkout=1":"/tai-khoan";
   const [tab,choose]=useState("details");
   const [mode,change]=useState<FormMode>("login");
   const [busy,wait]=useState(false),[email,address]=useState("");
@@ -141,6 +143,7 @@ export default function MyAccount(){
   const refresh=()=>again(n=>n+1);
   useEffect(()=>{
     let alive=true;
+    showCheckout(new URLSearchParams(window.location.search).get("checkout")==="1");
     const readMode=()=>{
       const hash=window.location.hash;
       choose(hash==="#don-hang"?"orders":hash==="#doi-mat-khau"?"password":"details");
@@ -155,6 +158,7 @@ export default function MyAccount(){
     return ()=>{alive=false;stop();window.removeEventListener("hashchange",readMode);};
   },[]);
   useEffect(()=>{
+    if(checkout&&profile?.verified){window.location.replace("/?checkout=1");return;}
     if(!profile?.verified){records(undefined);show("");setUpdating(false);return;}
     let alive=true;
     setUpdating(true);show("");
@@ -163,7 +167,7 @@ export default function MyAccount(){
       records(r.history);show(r.error||"");setUpdating(false);
     });
     return ()=>{alive=false;};
-  },[profile?.verified,profile?.email,retry]);
+  },[checkout,profile?.verified,profile?.email,retry]);
   useEffect(()=>{
     if(!profile?.verified||tab==="details"||tab==="password")return;
     // Recheck after returning from another tab, e.g. the confirmation email.
@@ -175,7 +179,7 @@ export default function MyAccount(){
   function switchMode(next:FormMode){
     if(busy)return;
     change(next);info("");fail("");
-    window.history.replaceState(null,"","/tai-khoan"+(next==="register"?"#dang-ky":next==="reset-send"?"#quen-mat-khau":"#dang-nhap"));
+    window.history.replaceState(null,"",accountUrl+(next==="register"?"#dang-ky":next==="reset-send"?"#quen-mat-khau":"#dang-nhap"));
   }
   async function act(action:string,values:Record<string,string>={}){
     if(busy)return;
@@ -203,13 +207,13 @@ export default function MyAccount(){
       set(result.profile);sending(false);notifySession();
       if(action==="logout"){
         choose("details");change("login");address("");recoverWithCode(null);records(undefined);info("Bạn đã đăng xuất khỏi GUO.");
-        window.history.replaceState(null,"","/tai-khoan");
+        window.history.replaceState(null,"",accountUrl);
       }else if(action==="change-password"||(action==="reset"&&profile)){
         recoverWithCode(null);clearPasswords(n=>n+1);
         info("Đã đổi mật khẩu. Các thiết bị khác đã đăng xuất.");
       }else if(action==="edit")info("Đã lưu thông tin nhận hàng.");
       else {
-        window.history.replaceState(null,"",tab==="orders"?"/tai-khoan#don-hang":tab==="password"?"/tai-khoan#doi-mat-khau":"/tai-khoan");
+        window.history.replaceState(null,"",checkout?accountUrl:tab==="orders"?"/tai-khoan#don-hang":tab==="password"?"/tai-khoan#doi-mat-khau":"/tai-khoan");
         info(action==="register"?"Đã tạo tài khoản GUO.":action==="verify"?"Đã xác minh email.":action==="reset"?"Đã cập nhật mật khẩu.":"");
       }
     }
@@ -233,7 +237,7 @@ export default function MyAccount(){
   return <main className={"guo-shop "+s.main}>
     <header className={s.top}>
       <a className="guo-logo" href="/"><span>GUO</span><small>Mỹ phẩm xanh sạch</small></a>
-      <a className={s.back} href="/"><ArrowLeft size={17}/>Về cửa hàng</a>
+      <a className={s.back} href={checkout?"/?checkout=1":"/"}><ArrowLeft size={17}/>{checkout?"Quay lại đơn hàng":"Về cửa hàng"}</a>
     </header>
     {profile===undefined?<p className={s.pending} role="status">Đang tải tài khoản…</p>:!profile?
     <section className={reset?s.access+" "+s.resetAccess:s.access}>
@@ -241,7 +245,7 @@ export default function MyAccount(){
       <div className={s.entry}>
         {reset?<RecoveryForm {...recoveryProps} step={mode} email={email} update={address}
           restart={()=>switchMode("reset-send")} back={()=>switchMode("login")}/>:<>
-          <small className={s.kicker}>TÀI KHOẢN GUO</small>
+          <small className={s.kicker}>{checkout?"TIẾP TỤC ĐẶT HÀNG":"TÀI KHOẢN GUO"}</small>
           <h1>{mode==="login"?"Đăng nhập GUO":"Đăng ký tài khoản"}</h1>
           <div className={s.tabs}>
             {(["login","register"] as const).map(t=><button key={t} type="button" aria-pressed={mode===t} onClick={()=>switchMode(t)}>{labels[t]}</button>)}
@@ -255,7 +259,7 @@ export default function MyAccount(){
             {alert}
             <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":labels[mode]}<ArrowRight size={18}/></button>
           </form>
-          {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Bạn có thể xác minh email sau khi đăng ký để xem đơn hàng và Lá.</p>}
+          {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Sau khi đăng ký, hãy xác minh email để đặt hàng và tích Lá.</p>}
         </>}
       </div>
     </section>:
@@ -279,7 +283,7 @@ export default function MyAccount(){
         </aside>
         <div className={s.panel}>
           {!profile.verified&&tab!=="password"&&<section className={s.verify}>
-            <b>Xác minh email để xem đơn hàng, Lá và voucher</b><p>{profile.email}</p>
+            <b>{checkout?"Xác minh email để tiếp tục đặt hàng":"Xác minh email để đặt hàng, xem Lá và voucher"}</b><p>{profile.email}</p>
             {sent?<VerifyEmail sentAt={sentAt} busy={busy} submit={submit} resend={()=>act("verify-send")}/>
               :<button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>Gửi mã xác minh</button>}
           </section>}

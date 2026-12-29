@@ -1,3 +1,4 @@
+import {session} from '@/lib/customer-session';
 import {validCustomerEmail} from '@/lib/customer-email';
 import {createHash} from 'node:crypto';
 import catalog from '@/data/catalog.json';
@@ -159,6 +160,22 @@ export async function POST(request: Request) {
     parsed = parseRequest(JSON.parse(payload));
   } catch (error) {
     return failure(error instanceof InvalidInput ? error.message : 'Dữ liệu không hợp lệ.', 400);
+  }
+  // Consultations are public. Only a verified session can submit product
+  // lines. Check before inventory reads, CRM writes and even cached retries.
+  if (parsed.lines.length) {
+    const deny = (status: number, code: string, error: string) =>
+      Response.json({code, error}, {status, headers: {'Cache-Control':'private, no-store','Vary':'Cookie'}});
+    let current;
+    try { current = await session(request); }
+    catch { return deny(503, 'SESSION_UNAVAILABLE', 'Chưa kiểm tra được tài khoản. Vui lòng thử lại.'); }
+    if (!current) return deny(401, 'LOGIN_REQUIRED', 'Hãy đăng nhập GUO để đặt hàng.');
+    if (current.data.verified !== true) return deny(403, 'EMAIL_UNVERIFIED', 'Vui lòng xác minh email trước khi đặt hàng.');
+    const email = current.data.email;
+    if (parsed.lead.email_from.toLowerCase() !== email)
+      return deny(403, 'ACCOUNT_CHANGED', 'Tài khoản đã thay đổi. Vui lòng kiểm tra lại thông tin đặt hàng.');
+    parsed.lead.email_from = email;
+    parsed.lead.x_guo_buyer_email = email;
   }
   const {reference, requestId} = parsed;
   const now = Date.now();

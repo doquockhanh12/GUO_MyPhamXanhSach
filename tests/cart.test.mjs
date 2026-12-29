@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  restoreCart, serializeCart, dayKey, groupCart, selectCartLines,
+  checkoutIntent, resumeCheckout, restoreCart, serializeCart, dayKey, groupCart, selectCartLines,
   selectedCartLines, afterCartPurchase, toStoredLine
 } from '../lib/cart-state.ts';
 
@@ -55,4 +55,20 @@ test('Cart persists no price or personal data; Odoo payload excludes UI-only met
   const [line]=restoreCart([row(a,{addedAt:'2026-12-29T00:00:00Z',selected:false})],products);
   assert.deepEqual(Object.keys(serializeCart([line])[0]),['productId','variantId','quantity','addedAt','selected']);
   assert.deepEqual(toStoredLine(line),{productId:'a',variantId:'va',quantity:1});
+});
+
+test('A login round trip restores the selection or the separate Buy Now item without sending a sale',()=>{
+  const basket=restoreCart([row(a,{selected:false}),row(b,{quantity:3})],products);
+  const stored=serializeCart(basket);
+  const saved=checkoutIntent(null,basket);
+  assert.deepEqual(resumeCheckout(saved,restoreCart(stored,products),products),{direct:null});
+  assert.equal(resumeCheckout(saved,restoreCart([row(a)],products),products),null);
+  const direct=restoreCart([row(c,{quantity:2})],products)[0];
+  const intent=checkoutIntent(direct,basket);
+  assert.doesNotMatch(intent,/price|email|phone|name|token|address|addedAt/);
+  assert.equal(resumeCheckout(intent,basket,products).direct.variant.id,'vc');
+  assert.equal(resumeCheckout(intent,basket,products).direct.quantity,2);
+  assert.deepEqual(serializeCart(basket),stored);
+  for(const raw of [null,'{',JSON.stringify({direct:row(d)}),JSON.stringify({direct:row(a,{quantity:100})})])
+    assert.equal(resumeCheckout(raw,basket,products),null);
 });

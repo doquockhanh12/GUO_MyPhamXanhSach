@@ -21,7 +21,7 @@ import { currency as vnd, inStock, stockLabel } from "./ShopCatalog";
 import styles from "./Cart.module.css";
 import {
   type BasketLine, maxLines, maxQuantity, storageKey, toStoredLine, serializeCart,
-  restoreCart, groupCart, selectCartLines, selectedCartLines, afterCartPurchase,
+  checkoutKey, checkoutIntent, resumeCheckout, restoreCart, groupCart, selectCartLines, selectedCartLines, afterCartPurchase,
 } from "@/lib/cart-state";
 
 type CartContextValue = {
@@ -82,6 +82,8 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const [review, setReview] = useState("");
   const [draft, setDraft] = useState<FormData | null>(null);
   useEffect(() => { setDraft(null); }, [profile?.email]);
+  const [accountIssue, setAccountIssue] = useState("");
+  useEffect(() => { setAccountIssue(""); }, [profile?.email, profile?.verified]);
   const [note, setNote] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [posting, setPosting] = useState(false);
@@ -123,6 +125,25 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     if (!hydrated.current) {
       restore();
       hydrated.current = true;
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("checkout") === "1") {
+        url.searchParams.delete("checkout");
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        let intent: string|null = null;
+        try {
+          intent = sessionStorage.getItem(checkoutKey);
+          sessionStorage.removeItem(checkoutKey);
+        } catch { /* Return to the current basket for manual review. */ }
+        const resume = resumeCheckout(intent, latestLines.current, products);
+        if (resume) {
+          directRef.current = resume.direct;
+          setDirect(resume.direct);
+          setScreen("order");
+        } else {
+          setScreen("cart");
+          setReview("Vui lòng kiểm tra lại các sản phẩm trước khi thanh toán.");
+        }
+      }
     } else {
       // Retain sold-out lines until the shopper removes them or the variant returns.
       const previous = latestLines.current;
@@ -265,10 +286,26 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     attempt.current = null;
   }
 
+  function continueWithAccount(register = false) {
+    const accountPath = "/tai-khoan" + (register ? "#dang-ky" : "#dang-nhap");
+    try {
+      if (!direct && checkoutIntent(null,readCart(products)) !== checkoutIntent(null,latestLines.current))
+        throw Error("Cart unavailable");
+      sessionStorage.setItem(checkoutKey, checkoutIntent(direct,latestLines.current));
+    } catch {
+      // Keep this in-memory basket alive if the browser blocks storage.
+      window.open(accountPath,"_blank","noopener");
+      setAccountIssue("Sau khi đăng nhập và xác minh email ở tab tài khoản, hãy quay lại đây.");
+      return;
+    }
+    window.location.assign("/tai-khoan?checkout=1" + (register ? "#dang-ky" : "#dang-nhap"));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || !screen || screen === "cart") return;
     const isOrder = screen === "order";
+    if (isOrder && (!profile?.verified || accountIssue)) return;
     if (isOrder && (!orderLines.length || unavailable || review || directChanged)) return;
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -276,7 +313,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
     const name = read("name");
     const phone = read("phone").replace(/[\s().-]/g, "");
     const address = read("address");
-    const email = read("email");
+    const email = isOrder ? profile!.email : read("email");
     const message = read("message");
     function invalid(field: string, reason: string) {
       const input = form.elements.namedItem(field) as HTMLInputElement | HTMLTextAreaElement;
@@ -318,6 +355,11 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
       });
       const result = await response.json();
       if (!response.ok || result?.ok !== true || typeof result.reference !== "string" || !result.reference) {
+        if (isOrder && ["LOGIN_REQUIRED", "EMAIL_UNVERIFIED", "ACCOUNT_CHANGED"].includes(result?.code)) {
+          setDraft(null);
+          setAccountIssue(result.error);
+          return;
+        }
         if (isOrder && response.status === 409 &&
             ["OUT_OF_STOCK", "INSUFFICIENT_STOCK", "STALE_PRICE"].includes(result?.code)) {
           const line = orderLines.find(item => item.variant.id === result.variantId);
@@ -373,6 +415,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
   const subtotal = orderLines.reduce((total, line) =>
     total + (inStock(line.variant) ? line.variant.price * line.quantity : 0), 0);
   const order = screen === "order";
+  const needsAccount = order && (!profile?.verified || !!accountIssue) && !posting;
   const formVisible = order || screen === "consultation";
   const warning = screen === "consultation" ? notice : directChanged
     ? "Giá hoặc tồn kho vừa thay đổi. Hãy quay lại sản phẩm và kiểm tra lựa chọn."
@@ -415,7 +458,7 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                 </button>
               )}
               <h2 id="guo-cart-title" ref={title} tabIndex={-1}>
-                {receipt ? "Đã nhận yêu cầu" : heading[screen]}
+                {receipt ? "Đã nhận yêu cầu" : needsAccount ? "Tiếp tục đặt hàng" : heading[screen]}
                 {screen === "cart" && count > 0 && <span> ({count})</span>}
               </h2>
               <button type="button" className={styles.icon} onClick={close} disabled={posting} aria-label="Đóng">
@@ -443,6 +486,19 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                   }}>Xem giỏ hàng <ShoppingBag size={18}/></button>}
                 <button type="button" className={(receipt.kind === "order" ? receipt.canTrack : lines.length > 0) ? styles.secondary : styles.primary}
                   onClick={close}>Tiếp tục mua sắm</button>
+              </div>
+            ) : needsAccount ? (
+              <div className={styles.message} role="status">
+                <span className={styles.emblem}><LockKeyhole size={30}/></span>
+                {profile === undefined ? <p>Đang kiểm tra tài khoản…</p> : <>
+                  <strong>{accountIssue || (profile ? "Xác minh email để đặt hàng" : "Đăng nhập GUO để đặt hàng")}</strong>
+                  <p>{profile ? "Email đã xác minh giúp GUO gắn đơn và Lá vào đúng tài khoản."
+                    : "Đăng nhập hoặc đăng ký, sau đó xác minh email. GUO sẽ giữ lại các sản phẩm bạn đã chọn."}</p>
+                  <button type="button" className={styles.primary} onClick={() => continueWithAccount()}>
+                    {accountIssue ? "Kiểm tra tài khoản" : profile ? "Xác minh email" : "Đăng nhập"} <ArrowRight size={18}/>
+                  </button>
+                  {!profile && <button type="button" className={styles.secondary} onClick={() => continueWithAccount(true)}>Tạo tài khoản</button>}
+                </>}
               </div>
             ) : displayEmpty ? (
               <div className={styles.message}>
@@ -519,8 +575,9 @@ export function CartProvider({ children, catalogue, refresh }: CartProps) {
                             </label>
                           )}
                           <label>{order ? "Email nhận xác nhận đơn" : "Email"} <span>(bắt buộc)</span>
-                            <input type="email" name="email" required autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />
-                            {order && <small>GUO sẽ gửi thư đến địa chỉ này khi nhân viên xác nhận đơn.</small>}
+                            {order ? <input type="email" name="email" readOnly value={profile?.email ?? ""} />
+                              : <input type="email" name="email" required autoComplete="email" maxLength={254} defaultValue={draftValue("email")} />}
+                            {order && <small>Email đã xác minh dùng để nhận xác nhận đơn và tích Lá.</small>}
                           </label>
                           <label>{order ? "Ghi chú giao hàng" : "Nội dung tư vấn"} <span>(tuỳ chọn)</span>
                             <textarea name="message" rows={order ? 2 : 3} maxLength={2000} defaultValue={order ? draftValue("message") : note} />

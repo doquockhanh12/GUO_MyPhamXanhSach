@@ -27,36 +27,49 @@ const actionType='ir.actions.act_window',menuType='ir.ui.menu';
 const partner='res.partner';
 
 function check(ok){if(!ok)throw Error('Check failed');}
-async function inventory(){
-  const work={
-    channel:async()=>{
-      const sales=await read('sale.order',[],['state','x_guo_web_ref','client_order_ref','x_guo_care_id','delivery_status','opportunity_id','partner_id'],501);
-      const groups={};
-      for(const o of sales){
-        const c=o.x_guo_web_ref?.startsWith?.('GUO-')?'GUO':o.client_order_ref?.startsWith?.('WC-')?'WC':o.opportunity_id?'CRM':'manual';
-        const k=[c,o.state,o.delivery_status,!!o.x_guo_care_id].join('/');
-        groups[k]=(groups[k]||0)+1;
-      }
-      return groups;
-    },
-    rules:async()=>{
-      const rows=await read('base.automation',[['model_id.model','in',['sale.order','pos.order','stock.picking','x_guo_customer_care']]],['active','trigger','model_id','action_server_ids','filter_domain'],45);
-      return rows.map(r=>[r.id,r.active,r.trigger,r.model_id[0],r.action_server_ids,String(r.filter_domain).match(/(?:state|x_guo_\w+|picking_type_code|sale_id|done|outgoing)/g)]);
-    },
-    stockRules:async()=>{
-      const actions=await read('ir.actions.server',[['model_id.model','=','stock.picking'],['state','=','code'],['code','ilike','x_guo_care_id']],['code'],10);
-      return actions.map(a=>({id:a.id,length:a.code.length,fingerprint:createHash('sha256').update(a.code.trim()).digest('hex'),
-        markers:['GUO-EARN-WEB-','x_studio_sale_order','x_guo_leaf_unit','x_guo_web_ref','WC-','GUO-EARN-STORE-'].filter(k=>a.code.includes(k))}));
-    },
-    orderFields:async()=>{
-      const rows=await read('ir.model.fields',[['model','=','sale.order'],['name','in',['x_guo_store','x_guo_care_id','x_guo_web_ref','team_id','tag_ids','warehouse_id','pos_order_count']]],['name','ttype','model_id','relation'],20);
-      return rows.map(p=>[p.name,p.ttype,p.model_id[0],p.relation]);
-    },
-    apps:async()=> (await read('ir.module.module',[['name','in',['sale_management','point_of_sale','stock','pos_sale']]],['name','state'])).map(p=>[p.name,p.state]),
-    form:async()=>(await read('ir.model.data',[['module','=','sale'],['name','in',['view_order_form','view_order_tree','view_order_tree_no_onboarding']]],['name','res_id'])).map(r=>[r.name,r.res_id]),
-    loyalty:async()=>(await read('res.company',[['active','=',true]],['x_guo_leaf_unit'])).map(r=>[r.id,r.x_guo_leaf_unit]),
-    schema:async()=>(await read('ir.model.fields',[['model','=','base.automation'],['name','in',['trigger_field_ids','trigger','action_server_ids','trg_selection_field_id','filter_domain']]],['name','ttype','relation'],10)).map(p=>[p.name,p.ttype,p.relation])
-  };
-  for(const [name,job] of Object.entries(work)){try{out(name,await job())}catch{out(name,'unavailable')}}
+async function audit(){
+  const accounts=new Set();
+  let cursor;
+  do{
+    const page=await list({prefix:'guo/v1/users/',limit:1000,cursor});
+    for(const file of page.blobs){
+      const key=file.pathname.match(/^guo\/v1\/users\/([a-f0-9]{64})\.json$/)?.[1];
+      if(key)accounts.add(key);
+    }
+    cursor=page.cursor;
+  }while(cursor);
+  const tag=await tagId(call);
+  check(tag);
+  const domains=directoryDomains(tag);
+  const [admin]=await read('ir.model.data',[['module','=','base'],['name','=','group_system'],['model','=','res.groups']],['res_id']);
+  check(admin?.res_id);
+  const menus=await read(menuType,[['parent_id','=',406]],['name','action','group_ids','active']);
+  check(menus.length===2);
+  for(const [label,domain] of [['Khách có tài khoản',domains.registered],['Khách không tài khoản',domains.guest]]){
+    const menu=menus.find(m=>m.name===label);
+    check(menu?.active&&menu.group_ids.length===1&&menu.group_ids[0]===admin.res_id);
+    const [model,id]=menu.action.split(',');
+    check(model===actionType);
+    const [a]=await read(actionType,[['id','=',Number(id)]],['domain','res_model','group_ids','views']);
+    check(a.res_model===partner&&a.group_ids.length===1&&a.group_ids[0]===admin.res_id&&
+      JSON.stringify(a.views)==='[[2850,"list"],[2852,"form"]]'&&
+      a.domain===JSON.stringify(domain).replace(/\bfalse\b/g,'False').replace(/\btrue\b/g,'True'));
+  }
+  const sets={};
+  for(const [key,d] of Object.entries(domains)){
+    sets[key]=await read(partner,d,['id','email','sale_order_ids'],1001);
+    check(sets[key].length<=1000);
+  }
+  const {registered:r,guest:g,all}=sets;
+  const hash=p=>createHash('sha256').update(String(p.email).trim().toLowerCase()).digest('hex');
+  const ids=new Set([...r,...g].map(p=>p.id));
+  const coverage=new Set(r.map(hash).filter(k=>accounts.has(k))).size;
+  const guestWithAccount=g.filter(p=>p.email&&accounts.has(hash(p))).length;
+  out('audit',{accounts:accounts.size,registered:r.length,withoutOrders:r.filter(p=>!p.sale_order_ids.length).length,
+    guest:g.length,all:all.length,coverage,guestWithAccount,overlap:r.length+g.length-ids.size});
+  check(coverage===accounts.size&&coverage===r.length&&!guestWithAccount&&g.every(p=>p.sale_order_ids.length));
+  check(ids.size===r.length+g.length&&ids.size===all.length&&all.every(p=>ids.has(p.id)));
 }
-if(prod&&process.argv[2]==='--channels')await inventory();
+if(prod&&process.argv[2]==='--check'){
+  try{await audit()}catch{out('audit','review required');process.exitCode=1}
+}

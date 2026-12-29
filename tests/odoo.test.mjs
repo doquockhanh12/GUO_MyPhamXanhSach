@@ -2,10 +2,15 @@
 import {registerHooks} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8'));
 const hooks = registerHooks({
   resolve(name, context, next) {
+    if(name==='@vercel/blob')return {url:'data:text/javascript,'+encodeURIComponent(`
+      export class BlobPreconditionFailedError extends Error {}
+      export const put=()=>{throw Error('No account writes during checkout')};
+      export const get=(key,opts)=>globalThis.readSessionFixture(key,opts);
+    `),shortCircuit:true};
     if (name === 'server-only') return {url:'data:text/javascript,export default {}', shortCircuit:true};
     if (name === '@/data/catalog.json') return {url:'data:text/javascript,export default '+encodeURIComponent(JSON.stringify(catalog)), shortCircuit:true};
     if (name.startsWith('@/lib/')) return next(new URL('../' + name.slice(2) + '.ts', import.meta.url).href, context);
@@ -46,17 +51,30 @@ globalThis.fetch = async (url,opts) => {
   assert.equal(url.pathname,redirect || process.env.ODOO_FORM_PATH||'/tu-van');
   return new Response(html);
 };
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const token='b'.repeat(64);
+const members=['example@example.invalid','webshop@guo.example.com','waiting@example.test','expired@example.test','outage@example.test'];
+const memberCookie=email=>'__Host-guo_customer='+digest(email)+'.'+token;
+globalThis.readSessionFixture=(key,opts)=>{
+  assert.equal(opts.access,'private');
+  assert.equal(opts.useCache,false);
+  const email=members.find(v=>key.endsWith('users/'+digest(v)+'.json'));
+  if(!email)return null;
+  if(email===members[4])throw Error('Storage offline');
+  return {statusCode:200,blob:{etag:'one'},stream:JSON.stringify({email,verified:email!==members[2],
+    sessions:[{digest:digest(token),until:email===members[3]?0:Number.MAX_SAFE_INTEGER}]})};
+};
 let ip=0;
 const request = (data, headers = {}) => POST(new Request(origin+'/api/request', {
   method:'POST',
-  headers:{origin, 'content-type':'application/json', 'x-real-ip':'192.0.2.'+(++ip),...headers},
+  headers:{origin,cookie:data?.kind==='order'?memberCookie(data.email===members[1]?members[1]:members[0]):'', 'content-type':'application/json', 'x-real-ip':'192.0.2.'+(++ip),...headers},
   body:typeof data==='string'?data:JSON.stringify(data),
 }));
 const check = async (data, code, headers) => {
   const r = await request(data,headers);
   const json = await r.json();
   assert.equal(r.status,code,JSON.stringify(json));
-  assert.equal(r.headers.get('cache-control'),'no-store');
+  assert.match(r.headers.get('cache-control'),/no-store/);
   if(code!==200) {
     assert.equal(typeof json.error,'string');
     assert.equal(json.ok,undefined);
@@ -76,7 +94,22 @@ assert.equal(posts.length,0);
 await check(consult(),503);
 assert.equal(getter,0);
 process.env.ODOO_URL="https://crm.example";
-const [a,b] = await Promise.all([check(order,200),check(order,200)]);
+const rejectCheckout=async()=>{
+  const before=[getter,reads,posts.length];
+  for(const [cookie,status,reason] of [
+    ['',401,'LOGIN_REQUIRED'],['session_id=admin',401,'LOGIN_REQUIRED'],
+    [memberCookie(members[0]).slice(0,-1)+'c',401,'LOGIN_REQUIRED'],
+    [memberCookie(members[2]),403,'EMAIL_UNVERIFIED'],[memberCookie(members[3]),401,'LOGIN_REQUIRED'],
+    [memberCookie(members[1]),403,'ACCOUNT_CHANGED'],[memberCookie(members[4]),503,'SESSION_UNAVAILABLE']
+  ]){
+    const result=await check({...order,verified:true,profile:{verified:true}},status,{cookie});
+    assert.equal(result.code,reason);
+  }
+  assert.deepEqual([getter,reads,posts.length],before);
+};
+await rejectCheckout();
+const [a,b] = await Promise.all([check(order,200),check({...order,email:order.email.toUpperCase()},200)]);
+await rejectCheckout();
 assert.deepEqual(a,b);
 assert.equal(getter,1);
 assert.equal(posts.length,1);
