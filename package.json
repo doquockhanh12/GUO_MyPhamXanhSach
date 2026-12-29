@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "postbuild": "node scripts/guo-customers.mjs --refresh-lists",
     "build": "npm test && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
