@@ -1,6 +1,6 @@
 // Optional private audit. No website route, scheduled build hook or Odoo writes.
 // In the project's production environment: node scripts/guo-customers.mjs --check
-import {list,get} from '@vercel/blob';
+import {list,get,del} from '@vercel/blob';
 import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import {tagId,directoryDomains,memberLabel,guestLabel} from '../lib/customer-directory.ts';
@@ -114,32 +114,47 @@ async function verifyRetained(keep,targets){
  check(rows.length===2&&linked.length===2&&!rows.some(p=>p.name===test));
  check(targets.every(t=>!keep.some(p=>t.key===p.key||t.email===p.email)));
 }
-async function more(){
- const wanted=[2850,2853,2848,2851,2838,2844,2380,2388,124,1689,1947,1948,1950,1951,1958,1426,1427,1428,2262,2579,3079,3078];
- const layout=await read('ir.ui.view',[['id','in',wanted]],['arch_db','inherit_id','model','name','mode'],50);
- for(const v of layout){
-   const arch=String(v.arch_db);
-   if(v.id===3078){log({pager:true,models:[...new Set(arch.match(/(?:res\.partner|crm\.lead|sale\.order|stock\.\w+|product\.\w+|x_guo_customer_care|\b[0-9]{3,4}\b)/g)||[])].slice(0,35)});continue}
-   log({v:v.id,model:v.model,parent:v.inherit_id?.[0],mode:v.mode,root:arch.match(/<list\b[^>]+>|<list>/)?.[0]?.slice(0,220),has:[...arch.matchAll(/<field[^>]*? name="(name|x_guo_buyer_name|partner_id|contact_name|product_id|x_studio_partner_id|partner_name|display_name|x_studio_date)"/g)].map(m=>m[1]),inheritOrder:/<attribute name="default_order"/.test(arch)});
+
+async function removeFixtures(){
+ const {keep,targets,stamp}=await inspect();
+ await verifyRetained(keep,targets);
+ stage='version';
+ const before=stamp(keep);
+ check(targets.length===2&&stamp(targets)==='48808096501e1b645b20d750b473dcb79e7d9c278a2b52b5bf0b206b1f602c8b');
+ const batch=[];
+ for(const p of targets){
+   const user=await privateRow(p.key);
+   check(user&&user.key===p.key&&user.etag===p.etag&&user.name===test&&user.email===p.email);
+   const r=await privateRow(p.key.replace('/users/','/directory/'));
+   check(!r||!r.busyUntil||r.busyUntil<Date.now());
+   batch.push({user,receipt:r});
  }
- const ms=await read('ir.model',[['model','in',['res.partner','crm.lead','sale.order','x_guo_customer_care','product.template','stock.quant','stock.picking','product.product']]],['model'],20);
- log({models:ms.map(m=>[m.id,m.model])});
- const other=await read('ir.ui.view',[['model','in',['stock.quant','product.product','stock.picking']],['type','=','list'],['mode','=','primary'],['active','=',true]],['model','name','priority','inherit_id'],50);
- for(const model of ['stock.quant','product.product','stock.picking'])log({model,lists:other.filter(v=>v.model===model).map(v=>[v.id,v.name,v.inherit_id?.[0]])});
- const examples=await read('ir.model.fields',[['state','=','manual'],['name','in',['x_guo_leaf_balance','x_guo_status_label','x_guo_membership']]],['name','store','ttype','depends','model'],10);
- log({samples:examples.map(e=>[e.model,e.name,e.store,e.ttype,e.depends])});
- const crm=await read('ir.ui.menu',[['parent_id','=',315]],['name','action'],20);
- log({crm:crm.map(a=>[a.name,a.action])});
+ let removed=0,receipts=0;
+ for(const {user,receipt} of batch){
+   stage='test account '+(removed+1);
+   await del(user.key,{ifMatch:user.etag});
+   check(await privateRow(user.key)===null);
+   removed++;
+   if(receipt){
+     stage='test receipt';
+     await del(receipt.key,{ifMatch:receipt.etag});
+     receipts++;
+   }
+ }
+ log({removed,receipts});
+ stage='verify';
+ for(const p of targets){
+   check(await privateRow(p.key)===null);
+   check(await privateRow(p.key.replace('/users/','/directory/'))===null);
+ }
+ await pause(1200);
+ const after=await inspect();
+ check(after.targets.length===0&&after.keep.length===2);
+ log({removed,keepUnchanged:stamp(after.keep)===before,receiptCheck:true});
+ await verifyRetained(after.keep,after.targets);
+ await audit();
+ log({complete:true});
 }
-if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Cross-check test identities and the fields displayed in each GUO list"){
- try{
-  const {keep,targets,stamp}=await inspect();
-  await verifyRetained(keep,targets);
-  check(targets.length===2);
-  stage='receipts';
-  const receipts=await Promise.all(targets.map(p=>privateRow(p.key.replace('/users/','/directory/'))));
-  check(receipts.every(r=>!r?.busyUntil||r.busyUntil<Date.now()));
-  log({ready:true,receipts:receipts.filter(Boolean).length,selection:stamp(targets),retained:stamp(keep)});
- }catch{log({stopped:stage})}
- try{await more()}catch{log({layout:'incomplete'})}
+if(prod&&process.argv[2]==='--maintenance'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Retire the two confirmed GUO test accounts and their private sync receipts once"){
+ try{await removeFixtures()}catch{log({stopped:stage});process.exitCode=1}
 }

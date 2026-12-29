@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/guo-customers.mjs --maintenance",
+    "postbuild": "node scripts/guo-customers.mjs --maintenance",
     "build": "npm test && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
