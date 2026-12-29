@@ -87,6 +87,15 @@ globalThis.fetch=async (url,opts)=>{
     return Response.json([{name:'S00021',x_guo_web_ref:'GUO-A010203040506070',amount_total:300000,state:'draft',x_guo_dispatched_id:[10,'staff']},
       {client_order_ref:'WC-123',state:'sale',delivery_status:'full'},{client_order_ref:'other'}]);
   }
+  if(path==='ir.actions.server/run'&&flowFixture?.ack){
+    assert.deepEqual(data.ids,[897]);
+    const [o]=flowFixture.orders;
+    assert.deepEqual(data.context,{active_model:'sale.order',active_id:o.id,active_ids:[o.id],guo_partner:88,
+      guo_buyer:email,guo_number:o.name,guo_reference:o.x_guo_web_ref});
+    o.x_guo_received_at='2026-12-30 01:55:00';
+    o.x_guo_flow='Khách đã nhận hàng';
+    return Response.json({type:'ir.actions.client',tag:'reload'});
+  }
   if(path==='x_guo_customer_care/search_read'){
     assert.deepEqual(data.domain[0],['x_studio_partner_id','=',88]);
     if(flowFixture){
@@ -123,6 +132,7 @@ test('Standalone registration, session and profile only contain public fields',a
   assert.deepEqual((await r.json()).profile,{name:user.name,email,phone:'',address:'',verified:false});
   assert.equal((await request('register',user)).status,409);
   assert.equal((await read(admin+'; '+session,true)).status,403);
+  assert.equal((await request('receive',{ref:'S00044'},session)).status,403);
   const edit=await request('edit',{name:'Tên người mua',phone:'0901234567',address:'Đường thử nghiệm',email:'other@example.test',verified:true},session);
   assert.equal(edit.status,200);
   const profile=(await (await read(session)).json()).profile;
@@ -172,6 +182,38 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
   contacts.push({email,id:89,name:'Another'});
   assert.equal((await read(verified,true)).status,503);
   assert.equal(calls.at(-1).path,'res.partner/search_read');
+});
+test('Only a verified buyer can acknowledge their own completed web shipment without an active return',async()=>{
+  const saved=contacts,ref='S00044';
+  const send=(data={ref},who=verified)=>request('receive',data,who);
+  const count=()=>calls.filter(c=>c.path==='ir.actions.server/run').length;
+  const order={id:9001,name:ref,x_guo_web_ref:'GUO-ABCDEF1234567890',state:'sale',delivery_status:'full',
+    x_guo_confirm_email:email,x_guo_flow:'Đang giao',partner_id:[88,'Buyer'],x_guo_received_at:false};
+  contacts=[{email,id:88,name:'Buyer'}];
+  flowFixture={orders:[order],events:[],ack:true};
+  try{
+    assert.equal((await send({ref},admin)).status,401);
+    assert.equal((await request('receive',{ref},verified,'https://elsewhere.example')).status,403);
+    for(const extra of [{ref:'WC-123'},{ref:'GUO-ABCDEF1234567890'},{ref,email},{ref,partner_id:88},{ref,ids:[897]}])
+      assert.equal((await send(extra)).status,400);
+    const list=async()=>(await (await read(verified,true)).json()).history.orders;
+    assert.equal((await list())[0].canReceive,true);
+    for(const patch of [{state:'draft'},{state:'cancel'},{delivery_status:'partial'},{x_guo_flow:'Đang trả hàng'},
+      {x_guo_flow:'Đã trả hàng'},{x_guo_flow:'Đang chuẩn bị hàng'},{x_guo_confirm_email:'other@example.test'},
+      {partner_id:[7,'Other']},{name:'S00045'},{x_guo_web_ref:'WC-42'}]){
+      flowFixture.orders=[{...order,...patch}];
+      assert.equal((await send()).status,409);
+    }
+    assert.equal(count(),0);
+    flowFixture.orders=[order];
+    assert.equal((await send()).status,200);
+    assert.equal((await send()).status,200);
+    assert.equal(count(),1);
+    const rows=await list();
+    assert.equal(rows[0].canReceive,undefined);
+    assert.equal(rows[0].status,'Đã nhận hàng');
+    assert.doesNotMatch(JSON.stringify(rows),/buyer|9001|@|GUO-/i);
+  }finally{contacts=saved;flowFixture=undefined;}
 });
 test('Track one GUO order through assignment, confirmation, split delivery and posted awards',async()=>{
   const before=contacts;

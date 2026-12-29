@@ -109,18 +109,30 @@ function VerifyEmail({sentAt,busy,submit,resend}:{sentAt:number;busy:boolean;sub
   </form>;
 }
 function History({history,tab,refresh,updating}:{history:Purchases,tab:string,refresh:()=>void,updating:boolean}){
+  const [pending,waitForReceipt]=useState(""),[problem,report]=useState("");
+  async function receive(ref:string){
+    if(pending||updating||!window.confirm("Bạn đã nhận đủ hàng của đơn "+ref+" và không yêu cầu trả hàng?"))return;
+    waitForReceipt(ref);report("");
+    const r=await customerRequest({action:"receive",ref});
+    waitForReceipt("");report(r.error||"");refresh();
+  }
   const orders=tab==="orders", list=history.events.filter(e=>e.type===(tab==="leaves"?"Earn":"Redeem"));
   return <>
     <div className={s.historyHead}>
       <h2>{orders?"Đơn hàng của tôi":tab==="leaves"?"Lịch sử tích Lá":"Lịch sử đổi voucher"}</h2>
-      <button type="button" className={s.text} disabled={updating} onClick={refresh}>
+      <button type="button" className={s.text} disabled={updating||!!pending} onClick={()=>{report("");refresh();}}>
         <RefreshCw size={15} aria-hidden/>{updating?"Đang cập nhật…":"Cập nhật"}
       </button>
     </div>
+    {orders&&problem&&<p role="alert">{problem}</p>}
     {orders?(history.orders.length?history.orders.map(o=><div className={s.row} key={o.ref}>
       <div><b>{o.ref}</b><small>{date(o.date)} · {o.status}</small>
         {o.earned!==undefined&&<small className={s.award}>{o.earned>0?"+"+o.earned:"0"} Lá</small>}
       </div><b>{cash.format(o.total)}</b>
+      {o.canReceive&&<button type="button" className="guo-primary" disabled={updating||!!pending}
+        aria-label={"Đã nhận hàng đơn "+o.ref} onClick={()=>receive(o.ref)}>
+        {pending===o.ref?"Đang xác nhận…":"Đã nhận hàng"}
+      </button>}
     </div>):<p>Chưa có đơn hàng.</p>):(list.length?list.map((e,i)=><div className={s.row} key={i}>
       <div><b>{e.type==="Earn"?e.orderRef||"Tích Lá":e.code||"Đổi voucher"}</b><small>{date(e.date)}{e.total!==undefined?" · "+cash.format(e.total):""}{e.type==="Redeem"?e.status==="Used"?" · Đã dùng":e.status==="Expired"?" · Hết hạn":"":""}</small></div>
       <b>{e.points>0?"+":""}{e.points} Lá</b>

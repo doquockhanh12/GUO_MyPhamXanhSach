@@ -118,9 +118,8 @@ function rank(events:Row[]) {
     .reduce((v,r)=>v+digits(r.x_studio_points),0);
   return points>=30?'VIP':points>=15?'Thân thiết':points>=5?'Thành viên':'Chưa xếp hạng';
 }
-export async function purchases(profile:Profile):Promise<Purchases>{
+async function verifiedBuyer(profile:Profile){
   if(!profile.verified)throw new Error('Verification required');
-  const empty={points:0,rank:'Chưa xếp hạng',events:[],orders:[]};
   // Exact comparison, not an ilike pattern. Exclude staff, companies, delivery
   // children and inactive contacts, including internal users who are archived.
   const matches=await read('res.partner',[
@@ -129,12 +128,42 @@ export async function purchases(profile:Profile):Promise<Purchases>{
   ],['id','email','name'],3);
   const valid=matches.filter(p=>str(p.email).trim().toLowerCase()===profile.email&&!/ - \d{8}$/.test(str(p.name)));
   if(matches.length===3||valid.length>1)throw new Error('Ambiguous customer');
-  if(!valid.length)return empty;
+  if(!valid.length)return;
   const partner=valid[0].id;
-  if(!Number.isSafeInteger(partner))throw new Error('Invalid customer');
+  if(typeof partner!=='number'||!Number.isSafeInteger(partner)||partner<=0)throw new Error('Invalid customer');
+  return partner;
+}
+const webPurchase=(o:Row)=>/^GUO-[A-F0-9]{16}$/.test(str(o.x_guo_web_ref))&&!!saleNumber(o.name);
+function mayReceive(o:Row,profile:Profile){
+  return webPurchase(o)&&o.state==='sale'&&o.delivery_status==='full'&&o.x_guo_flow==='Đang giao'&&
+    o.x_guo_received_at===false&&str(o.x_guo_confirm_email).trim().toLowerCase()===profile.email;
+}
+export async function confirmReceipt(profile:Profile,number:string){
+  if(!process.env.ODOO_CUSTOMER_API_KEY?.trim()||!saleNumber(number))return false;
+  const partner=await verifiedBuyer(profile);
+  if(!partner)return false;
+  const sales=await read('sale.order',[['partner_id','=',partner],['name','=',number],['x_guo_web_ref','=like','GUO-%']],
+    ['id','name','partner_id','x_guo_web_ref','state','delivery_status','x_guo_flow','x_guo_received_at','x_guo_confirm_email'],2);
+  const o=sales[0];
+  if(sales.length!==1||!Array.isArray(o.partner_id)||o.partner_id[0]!==partner||o.name!==number||
+     typeof o.id!=='number'||!Number.isSafeInteger(o.id)||o.id<=0||!webPurchase(o)||
+     str(o.x_guo_confirm_email).trim().toLowerCase()!==profile.email)return false;
+  if(o.state==='sale'&&o.x_guo_flow==='Khách đã nhận hàng'&&str(o.x_guo_received_at))return true;
+  if(!mayReceive(o,profile))return false;
+  // The fixed server action rechecks ownership, completed shipments and returns,
+  // then records the timestamp and the single award in one Odoo transaction.
+  const res=await call('ir.actions.server','run',{ids:[897],context:{
+    active_model:'sale.order',active_id:o.id,active_ids:[o.id],guo_partner:partner,
+    guo_number:number,guo_reference:o.x_guo_web_ref,guo_buyer:profile.email
+  }});
+  return res?.type==='ir.actions.client'&&res?.tag==='reload';
+}
+export async function purchases(profile:Profile):Promise<Purchases>{
+  const partner=await verifiedBuyer(profile);
+  if(!partner)return {points:0,rank:'Chưa xếp hạng',events:[],orders:[]};
   const [orders,ledger]=await Promise.all([
     read('sale.order',[['partner_id','=',partner],'|',['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']],
-      ['id','name','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id'],50),
+      ['id','name','x_guo_web_ref','client_order_ref','date_order','amount_total','state','delivery_status','x_guo_dispatched_id','x_guo_flow','x_guo_received_at','x_guo_confirm_email'],50),
     read('x_guo_customer_care',[['x_studio_partner_id','=',partner],['x_studio_event_type','in',['Earn','Redeem']]],
       ['x_studio_points','x_studio_date','x_studio_event_type','x_studio_coupon','x_studio_status','x_studio_sale_order'],1001,'x_studio_date desc, id desc')
   ]);
@@ -148,9 +177,13 @@ export async function purchases(profile:Profile):Promise<Purchases>{
     const key=str(o.x_guo_web_ref)||str(o.client_order_ref);
     const ref=/^GUO-[A-F0-9]{16}$/.test(key) ? saleNumber(o.name) : /^WC-\d+$/.test(key) ? key : null;
     if(!ref)continue;
+    const phase=webPurchase(o)?str(o.x_guo_flow):'';
     const status=o.state==='cancel'?'Đã hủy':o.state!=='sale'?(o.x_guo_dispatched_id?'Chờ xác nhận':'Đã tiếp nhận'):
+      phase==='Khách đã nhận hàng'?'Đã nhận hàng':
+      ['Đang giao','Đã trả hàng','Đang trả hàng','Đang chuẩn bị hàng','Đã xuất một phần'].includes(phase)?phase:
       o.delivery_status==='full'?'Đã giao đủ':o.delivery_status==='partial'?'Đã giao một phần':'Đã xác nhận';
-    const row={ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'};
+    const row:Purchases['orders'][number]={ref,status,total:digits(o.amount_total),date:str(o.date_order).replace(' ','T')+'Z'};
+    if(mayReceive(o,profile))row.canReceive=true;
     visible.push(row);
     if(typeof o.id==='number'&&Number.isSafeInteger(o.id)&&o.id>0){
       byId.set(o.id,row);

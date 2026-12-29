@@ -4,7 +4,7 @@ import {validCustomerEmail} from '@/lib/customer-email';
 import {load,save,Conflict,type Account} from '@/lib/customer-store';
 import {session,sid,cookie} from '@/lib/customer-session';
 import {queueCustomerSync} from '@/lib/customer-reconcile';
-import {purchases,sendCustomerCode} from '@/lib/customer-odoo';
+import {purchases,sendCustomerCode,confirmReceipt} from '@/lib/customer-odoo';
 import type {CustomerResponse,Profile} from '@/lib/customer';
 
 export const runtime='nodejs';
@@ -106,6 +106,18 @@ async function post(req:Request){
   try{b=JSON.parse(text);if(!b||Array.isArray(b)||typeof b!=='object')throw new Error();}
   catch{return failure('Dữ liệu không hợp lệ.');}
   const action=safe(b.action);
+  if(action==='receive'){
+    const current=await session(req);
+    if(!current)return locked();
+    if(!current.data.verified)return failure('Hãy xác minh email trước khi xác nhận nhận hàng.',403);
+    if(Object.keys(b).some(k=>k!=='action'&&k!=='ref')||typeof b.ref!=='string'||!/^S[0-9]{5,15}$/.test(b.ref))
+      return failure('Mã đơn không hợp lệ.');
+    if(!await rateLimit(req,'receipt',30))return busy();
+    try{
+      if(!await confirmReceipt(view(current.data),b.ref))return failure('Chưa thể xác nhận đơn này. Hãy cập nhật danh sách đơn hàng.',409);
+      return reply({});
+    }catch{return failure('Hãy cập nhật đơn hàng để kiểm tra kết quả xác nhận.',503);}
+  }
   if(action==='change-password'){
     const current=await session(req);
     if(!current)return locked();
