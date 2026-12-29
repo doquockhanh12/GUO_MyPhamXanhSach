@@ -1,10 +1,11 @@
+import {rewardWorkbook} from "@/lib/leaf-export";
 import { odooApi } from "@/lib/odoo";
 import { getPriceSnapshot } from "@/lib/odoo-prices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function leafPolicy() {
+async function leafPolicy(excel=false) {
   const headers = { "Cache-Control": "no-store" };
   const unavailable = () => Response.json({policy: null}, {status: 503, headers});
   try {
@@ -28,15 +29,19 @@ async function leafPolicy() {
     const rewards = levels.map(i => [row["x_guo_cost_" + i], row["x_guo_value_" + i]]);
     if (row.x_guo_leaf_days > 365 || rewards.some(([cost, value], i) => i > 0 &&
         (cost <= rewards[i - 1][0] || value <= rewards[i - 1][1]))) return unavailable();
-    return Response.json({policy: {unit: row.x_guo_leaf_unit, minimum: row.x_guo_leaf_min,
-      days: row.x_guo_leaf_days, rewards}}, {headers});
+    const policy = {unit: row.x_guo_leaf_unit, minimum: row.x_guo_leaf_min,
+      days: row.x_guo_leaf_days, rewards};
+    if(excel)return new Response(rewardWorkbook(policy),{headers:{...headers,
+      "Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition":'attachment; filename="GUO-La-Voucher.xlsx"',"X-Content-Type-Options":"nosniff"}});
+    return Response.json({policy}, {headers});
   } catch {
     return unavailable();
   }
 }
 
 export async function GET(request: Request) {
-  if (request?.url && new URL(request.url).searchParams.get("view") === "leaves") return leafPolicy();
+  if (request?.url && new URL(request.url).searchParams.get("view") === "leaves") return leafPolicy(new URL(request.url).searchParams.get("format")==="xlsx");
   const { catalogue, status } = await getPriceSnapshot();
   // Only published storefront attributes, never raw Odoo records or credentials.
   const prices = catalogue.flatMap(product => product.variants.map(

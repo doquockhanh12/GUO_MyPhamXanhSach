@@ -43,17 +43,19 @@ function Leaves() {
   if (!policy) return <p role="status">Chưa tải được quy định Tích Lá. Vui lòng mở lại mục này sau.</p>;
   return (
     <div className="shop-leaves">
-      <p>Khi giao đủ hàng, mỗi {currency.format(policy.unit)} trọn vẹn sau giảm giá được 1 Lá. Tính riêng từng đơn trên website GUO.</p>
+      <p>Mỗi {currency.format(policy.unit)} sau giảm giá được 1 Lá, tính riêng từng đơn và làm tròn xuống. Lá được cộng khi bạn xác nhận đã nhận hàng và không trả hàng.</p>
       <h3>Đổi Lá lấy voucher</h3>
       <dl>
         {policy.rewards.map(([points, amount]) => (
           <div key={points}>
             <dt><Leaf size={16} />{points} Lá</dt>
-            <dd>{currency.format(amount)}</dd>
+            <dd style={{textAlign:"right",margin:0}}>{currency.format(amount)}
+              <small style={{display:"block",color:"var(--guo-muted)"}}>{policy.minimum>amount?"Đơn từ ":"Đơn trên "}{currency.format(Math.max(amount,policy.minimum))}</small>
+            </dd>
           </div>
         ))}
       </dl>
-      <p>Liên hệ GUO để đổi Lá. Báo nhân viên trước khi xác nhận đơn để dùng voucher. Mỗi voucher dùng một lần trong {policy.days} ngày kể cả ngày cấp{policy.minimum > 0 ? ", cho đơn từ " + currency.format(policy.minimum) : ""}. Tổng đơn phải lớn hơn giá trị voucher.</p>
+      <p>Liên hệ GUO để đổi Lá. Báo nhân viên trước khi xác nhận đơn để dùng voucher. Mỗi voucher dùng một lần trong {policy.days} ngày, kể cả ngày cấp.</p>
       <p>GUO xét hạng vào tháng 1 và tháng 6 theo lịch sử Lá trong 36 tháng.</p>
     </div>
   );

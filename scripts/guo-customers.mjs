@@ -6,11 +6,11 @@ const ok=(b,label)=>{if(!b)throw Error(label)};
 const hash=v=>createHash('sha256').update(v.trim()).digest('hex');
 const ctx={lang:'vi_VN',active_test:false};
 const guard=process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='production'&&process.env.VERCEL_GIT_COMMIT_REF==='main'
-  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Prepare GUO after-sales request and voucher display fields"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
+  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Show actual voucher minimums and simplify GUO sales team navigation"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
   &&process.env.ODOO_CUSTOMER_API_KEY?.trim()&&process.argv[2]==='--check-cfg';
 async function rpc(model,method,params,retry=true){
   const readOnly=['search_read','get_view','search_count'].includes(method);
-  if(!readOnly&&!(model==='ir.model.fields'&&method==='create'&&params.vals_list.length<=8&&params.vals_list.every(f=>legalFields.includes(f.name))))throw Error('scope');
+  if(!readOnly&&!((method==='write'&&params.ids.length===1&&((model==='ir.ui.view'&&params.ids[0]===2854&&Object.keys(params.vals).join()==='arch_db')||(model==='ir.ui.menu'&&((params.ids[0]===331&&params.vals.active===false)||(params.ids[0]===330&&params.vals.name==='Nhóm kinh doanh')))||(model==='ir.actions.act_window'&&params.ids[0]===307&&params.vals.name==='Nhóm kinh doanh')||(model==='crm.team'&&[1,2].includes(params.ids[0])&&Object.keys(params.vals).join()==='name')))||(model==='ir.ui.view'&&method==='create'&&params.vals_list.length===1&&['guo.ec213.teams.form','guo.ec213.teams.list','guo.ec213.menu.exports'].includes(params.vals_list[0].name))))throw Error('scope');
   await pause(345);
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+process.env.ODOO_CUSTOMER_API_KEY.trim()};
   if(process.env.ODOO_DB)headers['X-Odoo-Database']=process.env.ODOO_DB;
@@ -68,29 +68,29 @@ const legalFields=[...specs.map(a=>a[0]),...tiers.map(threshold)];
 const write=(model,id,vals)=>rpc(model,'write',{ids:[id],vals});
 const constant=async()=>JSON.stringify([await cfgSettings(),await snapshot(),await rpc('x_guo_customer_care','search_count',{domain:[]})]);
 async function main(){
-const base=await constant();
-const wizard=await read('ir.model',[['model','ilike','return'],['model','ilike','stock']],['model']);log('return models',wizard.map(w=>w.model));
-for(const r of wizard.filter(m=>m.model.includes('picking'))){const cols=await read('ir.model.fields',[['model','=',r.model]],['name','required'],100);log(r.model,cols.map(q=>[q.name,q.required]));}
-const teams=await cfgTeams();ok(teams.length===2&&teams.every(t=>t.active&&t.member_ids.length>=2&&t.alias_id&&t.user_id),'teams');
-const targets=await read('ir.model.fields',[['model','=','crm.team'],['name','ilike','target']],['name']);log('target names',targets.map(r=>r.name));
-const menus=await cfgMenus();ok(menus.some(a=>a.parent_id[0]===327&&a.id===331&&a.action.endsWith(',308')),'member menu');
-const fields=await read('ir.model.fields',[['model','=','sale.order'],['name','in',specs.map(a=>a[0])]],['name','ttype']);
-if(fields.length===0){
- const model_id=await modelId('sale.order');
- const vals_list=specs.map(([name,ttype,field_description])=>({name,model_id,ttype,field_description,state:'manual',copied:false}));
- log('created after-sales fields',(await rpc('ir.model.fields','create',{vals_list})).length)
-}else ok(fields.length===specs.length,'check sale fields');
-const coFields=await read('ir.model.fields',[['model','=','res.company'],['name','in',tiers.map(threshold)]],['name']);
-if(!coFields.length){
- const model_id=await modelId('res.company');
- const vals_list=tiers.map(i=>({name:threshold(i),model_id,ttype:'char',field_description:'Điều kiện mức '+i,state:'manual',copied:false,readonly:true,store:false,depends:'x_guo_leaf_min,x_guo_value_'+i,
- compute:"for c in self:\n    m=int(c.x_guo_leaf_min or 0)\n    v=int(c.x_guo_value_"+i+" or 0)\n    digits=str(max(m,v))\n    result=''\n    while len(digits)>3:\n        result='.'+digits[-3:]+result\n        digits=digits[:-3]\n    c['"+threshold(i)+"']=('Từ ' if m>v else 'Trên ')+digits+result"}));
- log('created display fields',(await rpc('ir.model.fields','create',{vals_list})).length);
+const old=await constant();
+const before=await read('crm.team',teamDomain,['name','user_id','member_ids','alias_id','x_guo_invoicing_target']);
+const [rewards]=await cfgViews();const xml="<form string=\"Tích Lá và voucher\" create=\"0\" delete=\"0\" duplicate=\"0\">\n<sheet><div class=\"guo_rewards\">\n<div class=\"d-flex justify-content-between align-items-center mb-4\"><h2 class=\"mb-0\">Tích Lá và voucher</h2><a class=\"btn btn-secondary\" target=\"_blank\" rel=\"noopener\" href=\"https://guo-my-pham-xanh-sach.vercel.app/api/prices?view=leaves&amp;format=xlsx\">Xuất Excel</a></div>\n<div class=\"row g-4\"><div class=\"col-lg-5\">\n<group string=\"Tích Lá khi khách xác nhận đã nhận hàng\"><field name=\"x_guo_leaf_unit\" string=\"Số đồng cho 1 Lá\" required=\"1\"/></group>\n<p class=\"text-muted\">Tính trên tiền hàng sau giảm giá của từng đơn, làm tròn xuống. Đơn trả hàng không tích Lá.</p>\n<group string=\"Điều kiện dùng voucher\"><field name=\"x_guo_leaf_min\" string=\"Ngưỡng chung (đ)\"/><field name=\"x_guo_leaf_days\" string=\"Hạn dùng (ngày)\" required=\"1\"/></group>\n<p class=\"text-muted\">Đơn phải đạt ngưỡng chung và lớn hơn giá trị voucher. Mỗi voucher dùng một lần.</p>\n</div><div class=\"col-lg-7\">\n<separator string=\"Đổi Lá lấy voucher\"/><div class=\"table-responsive\"><table class=\"table align-middle\">\n<thead><tr><th>Số Lá</th><th>Voucher (đ)</th><th>Giá trị đơn áp dụng (đ)</th></tr></thead><tbody>\n<tr><td><field name=\"x_guo_cost_1\" class=\"w-100 mb-0\" required=\"1\"/></td><td><field name=\"x_guo_value_1\" class=\"w-100 mb-0\" required=\"1\"/></td><td class=\"text-nowrap\"><field name=\"x_guo_min_display_1\" readonly=\"1\" class=\"mb-0\"/></td></tr>\n<tr><td><field name=\"x_guo_cost_2\" class=\"w-100 mb-0\" required=\"1\"/></td><td><field name=\"x_guo_value_2\" class=\"w-100 mb-0\" required=\"1\"/></td><td class=\"text-nowrap\"><field name=\"x_guo_min_display_2\" readonly=\"1\" class=\"mb-0\"/></td></tr>\n<tr><td><field name=\"x_guo_cost_3\" class=\"w-100 mb-0\" required=\"1\"/></td><td><field name=\"x_guo_value_3\" class=\"w-100 mb-0\" required=\"1\"/></td><td class=\"text-nowrap\"><field name=\"x_guo_min_display_3\" readonly=\"1\" class=\"mb-0\"/></td></tr>\n<tr><td><field name=\"x_guo_cost_4\" class=\"w-100 mb-0\" required=\"1\"/></td><td><field name=\"x_guo_value_4\" class=\"w-100 mb-0\" required=\"1\"/></td><td class=\"text-nowrap\"><field name=\"x_guo_min_display_4\" readonly=\"1\" class=\"mb-0\"/></td></tr>\n</tbody></table></div><p class=\"text-muted\">Lá và voucher khách đã nhận không đổi.</p></div></div></div></sheet></form>";
+ok(rewards.id===2854&&['e18e83c381b16f63301068c4f880177ef096b1c624f095bbf78b9dfac9addc21',hash(xml)].includes(hash(rewards.arch_db)),'view changed');
+if(hash(rewards.arch_db)!==hash(xml))await write('ir.ui.view',2854,{arch_db:xml});
+const cfg=await view('res.company','form',2854);ok(cfg.arch.includes('x_guo_min_display_4')&&cfg.arch.includes('xlsx'),'voucher check');log('reward screen',true);
+const m=await cfgMenus();ok(m.filter(a=>a.parent_id[0]===327&&[330,331].includes(a.id)).length===2,'menu ids');
+if(m.find(a=>a.id===331).active)await write('ir.ui.menu',331,{active:false});
+if(m.find(a=>a.id===330).name==='Bộ phận sales')await write('ir.ui.menu',330,{name:'Nhóm kinh doanh'});
+const [act]=await read('ir.actions.act_window',[['id','=',307]],['name','res_model']);if(act.name==='Bộ phận sales'&&act.res_model==='crm.team')await write('ir.actions.act_window',307,{name:'Nhóm kinh doanh'});
+for(const t of before){
+ const target=t.id===1?'Xử lý đơn hàng':'Tư vấn trực tuyến';
+ if(t.name===(t.id===1?'Bán hàng':'Trang web'))await write('crm.team',t.id,{name:target});
 }
-const [display]=await read('res.company',[['id','=',1]],tiers.map(threshold));log('per tier',display);
-const [v]=await read('ir.ui.view',[['id','=',2855]],['arch_db']);log('target form',v.arch_db.slice(0,340));
-const deps=await read('ir.filters',[['model_id','in',['crm.lead','sale.order']]],['domain','context'],500);log('literal filters',deps.filter(d=>/Bán hàng|Trang web/.test(d.domain+d.context)).length);
-const pick=(await view('stock.picking','form',2612)).arch;log('return wizard',pick.match(/<button[^>]{0,380}Trả hàng[^>]*>/g)?.map(a=>a.slice(0,130)));
-ok(await constant()===base,'check business data');
+const after=await read('crm.team',teamDomain,['name','user_id','member_ids','alias_id','x_guo_invoicing_target']);
+ok(after.length===2&&after.every(t=>{const p=before.find(a=>a.id===t.id);return p.user_id[0]===t.user_id[0]&&p.alias_id[0]===t.alias_id[0]&&p.member_ids.slice().sort().join()===t.member_ids.slice().sort().join()&&p.x_guo_invoicing_target===t.x_guo_invoicing_target}),'team links');
+log('teams',after.map(t=>[t.name,t.member_ids.length,t.x_guo_invoicing_target>0]));
+log('form',await upsert('guo.ec213.teams.form','crm.team','form',`<data><xpath expr="//form" position="attributes"><attribute name="string">Nhóm kinh doanh</attribute><attribute name="class" add="guo_team_card" separator=" "/></xpath><xpath expr="//label[@for='name']" position="attributes"><attribute name="string">Tên nhóm</attribute></xpath><xpath expr="//field[@name='x_guo_invoicing_target']" position="attributes"><attribute name="string">Chỉ tiêu doanh thu (đ)</attribute></xpath></data>`,1479));
+log('list',await upsert('guo.ec213.teams.list','crm.team','list',`<data><xpath expr="//list" position="attributes"><attribute name="class" add="guo_teams" separator=" "/><attribute name="string">Nhóm kinh doanh</attribute></xpath><xpath expr="//field[@name='name']" position="attributes"><attribute name="string">Tên nhóm</attribute></xpath></data>`,1480));
+const q='guo.ec213.menu.exports';
+const [existing]=await read('ir.ui.view',[['name','=',q]],['id']);
+if(!existing)log('export style',await rpc('ir.ui.view','create',{vals_list:[{name:q,type:'qweb',inherit_id:197,mode:'extension',priority:1420,arch_db:"<xpath expr=\"//t[@t-set='head']\" position=\"inside\"><style type=\"text/css\" id=\"guo-menu-scope\">\n.o_web_client .o_action:has(:is(.guo_rewards,.guo_teams,.guo_team_card,.guo_ship_label:not(.o_invisible_modifier),.guo_label_sales:not(.o_invisible_modifier),.guo_crm_receipt:not(.o_invisible_modifier),.o_form_renderer .o_field_widget[name=\"x_guo_leaf_balance\"])) .o_control_panel button[data-hotkey=\"u\"]:has(i[data-icon=\"more_vert\"]) {display:none!important}\n.o_web_client .o_list_view:has(th:is([data-name=\"x_guo_leaf_balance\"],[data-name=\"x_guo_order_no\"])) .o_control_panel button[data-hotkey=\"u\"]:has(i[data-icon=\"more_vert\"]) {border-radius:6px!important;width:auto!important;min-width:88px;padding:4px 8px!important}\n.o_web_client .o_list_view:has(th:is([data-name=\"x_guo_leaf_balance\"],[data-name=\"x_guo_order_no\"])) .o_control_panel button[data-hotkey=\"u\"]:has(i[data-icon=\"more_vert\"]) i {display:none!important}\n.o_web_client .o_list_view:has(th:is([data-name=\"x_guo_leaf_balance\"],[data-name=\"x_guo_order_no\"])) .o_control_panel button[data-hotkey=\"u\"]:has(i[data-icon=\"more_vert\"])::after {content:\"Xuất Excel\"!important;display:inline!important;border:0!important;font-size:14px}\n.o_web_client:has(.o_list_view th:is([data-name=\"x_guo_leaf_balance\"],[data-name=\"x_guo_order_no\"])) .o-dropdown--menu:has(.o_export_all_menu,.o_menu_item [data-icon=\"upload\"]) &gt; :not(.o_export_all_menu):not(.o_menu_item:has([data-icon=\"upload\"])) {display:none!important}\n</style></xpath>"}]}));
+log('menus ok',(await cfgMenus()).filter(x=>x.parent_id[0]===327).map(x=>[x.id,x.name,x.active]));
+ok(await constant()===old,'data unchanged');log('no business changes',true);
 }
 if(guard){try{await main();log('finished',true)}catch(e){log('stopped',/^[a-zA-Z0-9 ._-]{1,80}$/.test(e.message)?e.message:'review')}}
