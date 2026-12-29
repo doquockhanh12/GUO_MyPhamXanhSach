@@ -22,15 +22,29 @@ export const buyerDomain=[
   ['active','=',true],['is_company','=',false],['type','=','contact'],['parent_id','=',false],
   ['user_ids','not any',[['share','=',false]]]
 ];
-// A GUO web order exists as a draft while it waits for staff. An unrelated
-// quotation or a consultation by itself is not a purchase.
-export function directoryDomains(tag:number){
+// The store lane is deliberately opt-in. Historic web orders, coursework,
+// and unrelated CRM sales are not evidence that someone visited the store.
+export const storeLabel='GUO · Tại cửa hàng';
+export const memberLabel='Khách hàng thân thiết';
+export const guestLabel='Khách hàng vãng lai';
+export function storeSalesDomain(adminGroup:number){
+  if(!validId(adminGroup))throw Error('Missing administrator group');
+  return [['state','=','sale'],['tag_ids.name','=',storeLabel],
+    ['create_uid.group_ids','in',[adminGroup]],['x_guo_web_ref','=',false],
+    ['client_order_ref','not ilike','WC-'],['client_order_ref','not ilike','GUO-']];
+}
+export function directoryDomains(tag:number,adminGroup:number){
   if(!validId(tag))throw Error('Missing tag');
-  const order=['sale_order_ids','any',['|','|',['state','=','sale'],
-    ['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']]];
+  const order=['sale_order_ids','any',storeSalesDomain(adminGroup)];
   const member=['category_id','in',[tag]],guest=['category_id','not in',[tag]];
   return {registered:[...buyerDomain,member],guest:[...buyerDomain,guest,order],
     all:[...buyerDomain,'|',member,order]};
+}
+// Only for finding a possible in-store contact. A phone number is never
+// proof of identity, authorization to read orders, or a reason to transfer Lá.
+export function loyaltyPhone(phone:string){
+  const value=phone.replace(/[ ().-]/g,'').replace(/^\+84/,'0');
+  return /^(?:0(?:[35789]\d{8}|2\d{9}))$/.test(value)?value:'';
 }
 export async function syncBuyer(rpc:Rpc,tag:number,profile:Profile){
   const email=profile.email.trim().toLowerCase();
@@ -44,7 +58,7 @@ export async function syncBuyer(rpc:Rpc,tag:number,profile:Profile){
     / - \d{8}$/.test(String(p.name))||!Array.isArray(p.category_id)||!Array.isArray(p.sale_order_ids)))return 'conflict';
   const attach=[[4,tag,0]];
   if(found.length===0){
-    const vals={name,email,phone:profile.phone||false,street:profile.address||false,
+    const vals={name,email,phone:loyaltyPhone(profile.phone)||false,street:profile.address||false,
       type:'contact',is_company:false,category_id:attach};
     const created=await rpc(model,'create',{vals_list:[vals],context:quiet});
     if(!Array.isArray(created)||created.length!==1||!validId(created[0]))throw Error('Directory create failed');
@@ -56,7 +70,7 @@ export async function syncBuyer(rpc:Rpc,tag:number,profile:Profile){
   // names already used on sales documents and never touch invoices, orders or points.
   if(profile.verified&&name!=='Khách GUO'){
     if(!(p.sale_order_ids as number[]).length&&name!==p.name)vals.name=name;
-    if(!p.phone&&profile.phone)vals.phone=profile.phone;
+    if(!p.phone&&loyaltyPhone(profile.phone))vals.phone=loyaltyPhone(profile.phone);
     if(!p.street&&profile.address)vals.street=profile.address;
   }
   if(!Object.keys(vals).length)return 'current';

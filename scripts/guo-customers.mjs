@@ -3,14 +3,14 @@
 import {list} from '@vercel/blob';
 import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
-import {tagId,directoryDomains} from '../lib/customer-directory.ts';
+import {tagId,directoryDomains,memberLabel,guestLabel} from '../lib/customer-directory.ts';
 
 const site='https://edu-uit-crm-guo-ec213.odoo.com';
 const prod=process.env.VERCEL_ENV==='production' && process.env.VERCEL==='1'
   && process.env.ODOO_URL?.replace(/\/$/,'')===site && !!process.env.ODOO_CUSTOMER_API_KEY?.trim();
 const out=(name,summary)=>console.info('[GUO directory]',name,JSON.stringify(summary));
 async function call(model,method,params,retry=true) {
-  if(method!=='search_read')throw Error('Only read operations permitted');
+  if(method!=='search_read'&&!(method==='write'&&['ir.ui.menu','ir.actions.act_window'].includes(model)))throw Error('Unexpected operation');
   await pause(310);
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+process.env.ODOO_CUSTOMER_API_KEY.trim()};
   if(process.env.ODOO_DB)headers['X-Odoo-Database']=process.env.ODOO_DB;
@@ -40,12 +40,12 @@ async function audit(){
   }while(cursor);
   const tag=await tagId(call);
   check(tag);
-  const domains=directoryDomains(tag);
   const [admin]=await read('ir.model.data',[['module','=','base'],['name','=','group_system'],['model','=','res.groups']],['res_id']);
   check(admin?.res_id);
+  const domains=directoryDomains(tag,admin.res_id);
   const menus=await read(menuType,[['parent_id','=',406]],['name','action','group_ids','active']);
   check(menus.length===2);
-  for(const [label,domain] of [['Khách có tài khoản',domains.registered],['Khách không tài khoản',domains.guest]]){
+  for(const [label,domain] of [[memberLabel,domains.registered],[guestLabel,domains.guest]]){
     const menu=menus.find(m=>m.name===label);
     check(menu?.active&&menu.group_ids.length===1&&menu.group_ids[0]===admin.res_id);
     const [model,id]=menu.action.split(',');
@@ -70,6 +70,48 @@ async function audit(){
   check(coverage===accounts.size&&coverage===r.length&&!guestWithAccount&&g.every(p=>p.sale_order_ids.length));
   check(ids.size===r.length+g.length&&ids.size===all.length&&all.every(p=>ids.has(p.id)));
 }
-if(prod&&process.argv[2]==='--check'){
-  try{await audit()}catch{out('audit','review required');process.exitCode=1}
+
+const msg='Split administrator GUO views into account holders and tagged in-store guests';
+const textDomain=d=>JSON.stringify(d).replace(/\bfalse\b/g,'False').replace(/\btrue\b/g,'True');
+let stage='setup';
+async function split(){
+  const [admin]=await read('ir.model.data',[['module','=','base'],['name','=','group_system'],['model','=','res.groups']],['res_id']);
+  check(admin?.res_id===5);
+  const tag=await tagId(call);
+  check(tag);
+  const domains=directoryDomains(tag,admin.res_id);
+  const oldGuest=[...domains.guest.slice(0,-1),['sale_order_ids','any',['|','|',['state','=','sale'],
+    ['x_guo_web_ref','=like','GUO-%'],['client_order_ref','=like','WC-%']]]];
+  stage='inspect domain';
+  for(const [name,domain] of Object.entries({...domains,oldGuest})){
+    stage='read '+name;
+    const res=await read(partner,domain,['id'],1001);
+    out('customers '+name,res.length);
+  }
+  const changes=[];
+  for(const [aid,mid,oldLabel,label,domain,before] of [
+    [894,453,'Khách không tài khoản',guestLabel,domains.guest,oldGuest],
+    [893,452,'Khách có tài khoản',memberLabel,domains.registered,domains.registered]
+  ]){
+    stage='inspect '+aid;
+    const [action]=await read(actionType,[['id','=',aid]],['name','res_model','group_ids','views','domain']);
+    const [menu]=await read(menuType,[['id','=',mid]],['name','parent_id','action','group_ids','active']);
+    check(menu?.active&&menu.parent_id[0]===406&&menu.action===actionType+','+aid&&
+      action?.res_model===partner&&JSON.stringify(action.views)==='[[2850,"list"],[2852,"form"]]');
+    for(const r of [action,menu])check(r.group_ids.length===1&&r.group_ids[0]===5&&[oldLabel,label].includes(r.name));
+    check([textDomain(domain),textDomain(before)].includes(action.domain));
+    if(action.name!==label||action.domain!==textDomain(domain))changes.push([actionType,aid,{name:label,domain:textDomain(domain)}]);
+    if(menu.name!==label)changes.push([menuType,mid,{name:label}]);
+  }
+  for(const [model,id,vals] of changes){
+    stage='set '+id;
+    check(await call(model,'write',{ids:[id],vals,context:{lang:'vi_VN'}})===true);
+  }
+  stage='audit';
+  await audit();
+  out('split complete',true);
+}
+if(prod&&process.argv[2]==='--split'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&
+   process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()===msg){
+  try{await split()}catch{out('check needed',stage);process.exitCode=1}
 }
