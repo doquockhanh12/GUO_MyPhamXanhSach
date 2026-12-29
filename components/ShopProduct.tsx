@@ -261,7 +261,7 @@ export function ShopProduct({ product, variant: initial, back, ...favorites }: P
             </button>
           )}
           <div className="shop-info">
-            <Info product={product} topic="benefits" title={product.category === "Bộ sản phẩm" || product.category === "Quà tặng" ? "Thông tin sản phẩm" : "Công dụng"}>
+            <Info product={product} topic="benefits" title={category?.key === "bo-san-pham" || category?.key === "qua-tang" ? "Thông tin sản phẩm" : "Công dụng"}>
               {product.description}
             </Info>
             {ingredients[product.id] && (

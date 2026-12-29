@@ -1,13 +1,15 @@
 import { createContext, useContext } from "react";
 import type { Product, Variant } from "@/lib/types";
 
+export const giftCategory = { key: "qua-tang", name: "Hộp quà GUO" };
+
 export const categories = [
   { key: "san-pham", name: "Tất cả" },
   { key: "da-mat", name: "Chăm sóc da mặt" },
   { key: "co-the", name: "Chăm sóc cơ thể" },
   { key: "moi", name: "Son và dưỡng môi" },
   { key: "bo-san-pham", name: "Bộ sản phẩm" },
-  { key: "qua-tang", name: "Quà tặng" },
+  giftCategory,
   { key: "phu-kien", name: "Phụ kiện" },
 ];
 
@@ -79,8 +81,9 @@ export function searchKey(value: string) {
 
 export function matches(product: Product, query: string) {
   if (!query) return true;
+  const previousName = product.category === giftCategory.name ? "quà tặng" : "";
   const text = searchKey([product.name, product.description, product.category, product.sku,
-    ...product.variants.map(v => v.name)].join(" "));
+    previousName, ...product.variants.map(v => v.name)].join(" "));
   return searchKey(query).split(/\s+/).every(word => text.includes(word));
 }
 

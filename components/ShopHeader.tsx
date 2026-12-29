@@ -4,7 +4,7 @@ import { ArrowRight, ChevronDown, Heart, Leaf, Menu, Search, ShoppingBag, UserRo
 import { useCustomer } from "./Customer";
 import { useCart } from "@/components/Cart";
 import { trackSelect } from "@/lib/analytics";
-import { categories, chooseVariant, consult, currency, detailsHash, matches, useCatalogue } from "./ShopCatalog";
+import { categories, chooseVariant, consult, currency, detailsHash, giftCategory, matches, useCatalogue } from "./ShopCatalog";
 
 type Popup = "search" | "menu" | "leaves";
 
@@ -171,7 +171,7 @@ export function ShopHeader({ hasFavorites, onSearch, onBrowse }: Props) {
             {dropdown && <div className="shop-dropdown">{categoryButtons()}</div>}
           </div>
           <button onClick={() => browse("bo-san-pham")}>Bộ sản phẩm</button>
-          <button onClick={() => browse("qua-tang")}>Quà tặng</button>
+          <button onClick={() => browse(giftCategory.key)}>{giftCategory.name}</button>
           <button onClick={() => setPopup("leaves")}><Leaf size={16} /> Tích Lá</button>
           <button onClick={() => consult()}>Tư vấn</button>
         </nav>
