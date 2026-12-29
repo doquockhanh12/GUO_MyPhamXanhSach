@@ -10,8 +10,7 @@ const prod=process.env.VERCEL_ENV==='production' && process.env.VERCEL==='1'
   && process.env.ODOO_URL?.replace(/\/$/,'')===site && !!process.env.ODOO_CUSTOMER_API_KEY?.trim();
 const out=(name,summary)=>console.info('[GUO directory]',name,JSON.stringify(summary));
 async function call(model,method,params,retry=true) {
-  if(method!=='search_read'&&!(method==='write'&&model==='ir.ui.menu'&&[452,453].includes(params.ids[0]))&&
-    !(method==='create'&&model==='ir.actions.act_window'))throw Error('Unexpected operation');
+  if(method!=='search_read')throw Error('Only read operations permitted');
   await pause(310);
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+process.env.ODOO_CUSTOMER_API_KEY.trim()};
   if(process.env.ODOO_DB)headers['X-Odoo-Database']=process.env.ODOO_DB;
@@ -71,52 +70,6 @@ async function audit(){
   check(coverage===accounts.size&&coverage===r.length&&!guestWithAccount&&g.every(p=>p.sale_order_ids.length));
   check(ids.size===r.length+g.length&&ids.size===all.length&&all.every(p=>ids.has(p.id)));
 }
-
-const msg="Refresh GUO directory navigation using explicit admin-only window actions";
-let step='verify';
-const textDomain=d=>JSON.stringify(d).replace(/\bfalse\b/g,'False').replace(/\btrue\b/g,'True');
-async function refresh(){
-  const tag=await tagId(call);
-  check(tag);
-  const [admin]=await read('ir.model.data',[['module','=','base'],['name','=','group_system'],['model','=','res.groups']],['res_id']);
-  check(admin?.res_id===5);
-  const domains=directoryDomains(tag,admin.res_id);
-  const views=[[2850,'list'],[2852,'form']];
-  const targets=[[memberLabel,452,893,domains.registered],[guestLabel,453,894,domains.guest]];
-  const updates=[];
-  for(const [label,mid,oldId,domain] of targets){
-    step='verify '+mid;
-    const [menu]=await read(menuType,[['id','=',mid]],['name','parent_id','action','group_ids','active']);
-    check(menu?.active&&menu.name===label&&menu.parent_id[0]===406&&menu.group_ids.length===1&&menu.group_ids[0]===5);
-    const ref=menu.action.split(',');
-    const current=Number(ref[1]);
-    check(ref[0]===actionType&&current>=oldId);
-    const fields=['name','res_model','domain','group_ids','views','limit'];
-    const [old]=await read(actionType,[['id','=',current]],fields);
-    check(old?.res_model===partner&&old.group_ids.length===1&&old.group_ids[0]===5&&JSON.stringify(old.views)===JSON.stringify(views));
-    const desired=textDomain(domain);
-    out('existing',{current,nameOK:old.name===label,domainOK:old.domain===desired});
-    if(current!==oldId){check(old.name===label&&old.domain===desired);continue;}
-    step='prepare '+mid;
-    const [id]=await call(actionType,'create',{vals_list:[{
-      name:label,res_model:partner,view_mode:'list,form',limit:old.limit,domain:desired,context:'{}',
-      group_ids:[[6,0,[5]]],help:'<p>Không có dữ liệu</p>',
-      view_ids:views.map(([view_id,view_mode],i)=>[0,0,{view_id,view_mode,sequence:i+1}])
-    }],context:{lang:'vi_VN'}});
-    check(Number.isInteger(id)&&id>894);
-    const [created]=await read(actionType,[['id','=',id]],fields);
-    check(created.name===label&&created.res_model===partner&&created.domain===desired&&
-      JSON.stringify(created.views)===JSON.stringify(views)&&JSON.stringify(created.group_ids)==='[5]');
-    updates.push([mid,id]);
-  }
-  for(const [mid,id] of updates){
-    step='open '+mid;
-    check(await call(menuType,'write',{ids:[mid],vals:{action:actionType+','+id}})===true);
-    out('new navigation',{mid,id});
-  }
-  step='audit';
-  await audit();
-}
-if(prod&&process.argv[2]==='--refresh-lists'&&process.env.VERCEL_GIT_COMMIT_REF==='main'&&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()===msg){
-  try{await refresh()}catch{out('check needed',step);process.exitCode=1}
+if(prod&&process.argv[2]==='--check'){
+  try{await audit()}catch{out('audit','review required');process.exitCode=1}
 }
