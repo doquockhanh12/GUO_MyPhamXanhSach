@@ -8,7 +8,8 @@
     "build": "npm test && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "postbuild": "node scripts/guo-customers.mjs --review-orders"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.0",
