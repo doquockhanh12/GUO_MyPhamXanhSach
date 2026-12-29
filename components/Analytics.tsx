@@ -1,52 +1,68 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { setAnalyticsConsent } from "@/lib/analytics";
+import { ChartNoAxesColumn, Check, ShieldCheck } from "lucide-react";
+import {
+  getAnalyticsPreference, restoreAnalyticsPreference, saveAnalyticsPreference, subscribeAnalytics,
+} from "@/lib/analytics";
 import styles from "./Analytics.module.css";
 
-const key = "guo-analytics-v1";
-type Choice = boolean | null;
-let selection: Choice | undefined;
-const listeners = new Set<() => void>();
+export const privacyHash = "#quyen-rieng-tu";
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
-function apply(choice: Choice) {
-  if (selection === choice) return;
-  selection = choice;
-  setAnalyticsConsent(choice === true);
-  listeners.forEach(listener => listener());
-}
-
-function restore() {
-  try {
-    const saved = localStorage.getItem(key);
-    apply(saved === null ? null : saved === "yes");
-  } catch {
-    apply(selection ?? null);
-  }
-}
-
-function useChoice() {
-  return useSyncExternalStore(subscribe, () => selection, () => undefined);
+function usePreference() {
+  return useSyncExternalStore(subscribeAnalytics, getAnalyticsPreference, () => undefined);
 }
 
 export function useAnalyticsConsent() {
-  return useChoice() === true;
+  return usePreference()?.allowed === true;
+}
+
+export function PrivacySettings({ guest = false }: { guest?: boolean }) {
+  const preference = usePreference();
+  const choice = preference?.allowed;
+  const Title = guest ? "h1" : "h2";
+  return (
+    <section className={styles.privacy} aria-labelledby="privacy-title">
+      <Title id="privacy-title">Quyền riêng tư</Title>
+      <p>Lựa chọn của bạn chỉ áp dụng trên trình duyệt này. Bạn có thể thay đổi bất cứ lúc nào.</p>
+      <div className={styles.setting}>
+        <h3><ChartNoAxesColumn size={22} aria-hidden />Google Analytics</h3>
+        <p id="analytics-description">Khi bạn bật, GUO dùng Google Analytics để biết bạn xem sản phẩm nào, mở thông tin gì và thêm món nào vào giỏ.</p>
+        <div className={styles.controls}>
+          <div role="group" aria-label="Google Analytics" aria-describedby="analytics-description">
+            {[false, true].map(allow =>
+              <button key={String(allow)} type="button" disabled={!preference} aria-pressed={choice === allow}
+                onClick={() => saveAnalyticsPreference(allow)}>
+                {choice === allow && <Check size={17} aria-hidden />}{allow ? "Bật" : "Tắt"}
+              </button>
+            )}
+          </div>
+          <span role="status">
+            {!preference ? "Đang tải…" : choice === null ? "Chưa chọn, phân tích đang tắt." :
+              (choice ? "Đã bật. " : "Đã tắt. ") + (preference.persisted ? "Đã lưu lựa chọn." : "Chỉ áp dụng cho lần mở trang này.")}
+          </span>
+        </div>
+      </div>
+      <div className={styles.essential}>
+        <ShieldCheck size={21} aria-hidden />
+        <p>Dù tắt phân tích, bạn vẫn có thể đăng nhập, sử dụng giỏ hàng, đặt hàng và tích Lá.</p>
+      </div>
+    </section>
+  );
 }
 
 export default function Analytics() {
-  const choice = useChoice();
+  const preference = usePreference();
+  const choice = preference?.allowed;
   const [reopened, setReopened] = useState(false);
 
   useEffect(() => {
-    restore();
+    restoreAnalyticsPreference();
     function reopen() { setReopened(true); }
     function sync(event: StorageEvent) {
-      if (event.key === key || event.key === null) restore();
+      const previous = getAnalyticsPreference();
+      restoreAnalyticsPreference(event);
+      if (previous !== getAnalyticsPreference()) setReopened(false);
     }
     window.addEventListener("guo-consent", reopen);
     window.addEventListener("storage", sync);
@@ -57,12 +73,7 @@ export default function Analytics() {
   }, []);
 
   function choose(allow: boolean) {
-    try {
-      localStorage.setItem(key, allow ? "yes" : "no");
-    } catch {
-      // Private browsing can limit consent storage to the current page.
-    }
-    apply(allow);
+    saveAnalyticsPreference(allow);
     setReopened(false);
   }
 
@@ -71,7 +82,7 @@ export default function Analytics() {
     <section className={styles.notice} aria-label="Quyền riêng tư">
       <p>
         GUO dùng Google Analytics để hiểu sản phẩm và thông tin bạn quan tâm.
-        Bạn có thể đổi lựa chọn ở mục Quyền riêng tư.
+        Bạn có thể đổi lựa chọn ở mục <a href={"/tai-khoan" + privacyHash} target="_blank" rel="noopener">Quyền riêng tư</a>.
       </p>
       <div>
         <button type="button" onClick={() => choose(false)}>

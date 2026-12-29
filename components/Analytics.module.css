@@ -60,3 +60,30 @@
     font-size: 12px;
   }
 }
+
+.notice a {color:var(--guo-plum);font-weight:600;text-underline-offset:3px}
+body:has(.privacy) .notice {display:none}
+.privacy {container-type:inline-size}
+.privacy :is(h1,h2) {font-size:24px;margin:0 0 10px}
+.privacy p {font-size:15px;line-height:1.65}
+.setting {margin:24px 0 20px;padding:22px 24px;border:1px solid var(--guo-line);border-radius:15px}
+.setting h3 {display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:18px}
+.setting h3 svg,.essential svg {color:var(--guo-teal)}
+.controls {display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-top:20px}
+.controls [role=group] {display:flex;background:#f6f1f4;border-radius:12px;padding:4px;gap:4px}
+.controls button {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-width:86px;min-height:44px;border-radius:9px;
+  color:var(--guo-plum);font-weight:600;font-size:15px;
+}
+.controls button:hover {background:#eadfe6}
+.controls button[aria-pressed=true] {color:white;background:var(--guo-plum)}
+.controls [role=status] {font-size:14px;color:var(--guo-teal)}
+.essential {display:flex;gap:10px;align-items:flex-start}
+.essential svg {margin-top:2px}
+.privacy .essential p {font-size:14px}
+@container (max-width:420px) {
+  .setting {padding:17px 15px}
+  .controls [role=group] {width:100%}
+  .controls button {flex:1;min-width:0}
+}

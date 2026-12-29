@@ -138,7 +138,7 @@ Việc mở mục giá cho thấy khách muốn đọc giá. Khi đánh giá y�
 
 ## Dữ liệu và quyền riêng tư
 
-Google Analytics chỉ khởi chạy sau khi đồng ý. Có thể thay đổi ở **Quyền riêng tư** cuối trang. Tên, email, điện thoại, địa chỉ, lời nhắn và chuỗi tìm kiếm không được đưa vào sự kiện phân tích. Giỏ hàng được lưu tại trình duyệt bằng mã và số lượng.
+Google Analytics chỉ khởi chạy sau khi đồng ý. Khách có thể thay đổi lựa chọn tại **Tài khoản → Quyền riêng tư** (`/tai-khoan#quyen-rieng-tu`), trong thông báo hoặc ở cuối cửa hàng. Mục này dùng được cả khi chưa đăng nhập. Lựa chọn được lưu trên trình duyệt và đồng bộ giữa các thẻ cùng website. Nếu trình duyệt chặn lưu trữ, lựa chọn chỉ áp dụng cho lần mở trang hiện tại. Tên, email, điện thoại, địa chỉ, lời nhắn và chuỗi tìm kiếm không được đưa vào sự kiện phân tích. Giỏ hàng được lưu tại trình duyệt bằng mã và số lượng.
 
 ## Ảnh sản phẩm
 

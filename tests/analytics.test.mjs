@@ -54,3 +54,53 @@ test('Analytics is opt-in and distinguishes products, topics and variants', asyn
   ga.trackLead('order');
   assert.equal(events('generate_lead').length, 1);
 });
+
+test('Privacy settings share the notice preference, remember opt-out and follow changes from other tabs', async () => {
+  process.env.NEXT_PUBLIC_GA_ID = 'G-TEST';
+  const ga = await import('../lib/analytics.ts?privacy');
+  const saved = new Map();
+  const key = 'guo-analytics-v1';
+  const scripts = [];
+  globalThis.window = {};
+  globalThis.document = {referrer:'', createElement:()=>({}),head:{appendChild:s=>scripts.push(s)}};
+  globalThis.location = new URL('https://store.example/tai-khoan#quyen-rieng-tu');
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>saved.get(k)??null,
+    setItem:(k,v)=>saved.set(k,v),
+  }});
+  const changes = [];
+  const stop = ga.subscribeAnalytics(()=>changes.push(ga.getAnalyticsPreference().allowed));
+  try {
+    ga.restoreAnalyticsPreference();
+    assert.equal(ga.getAnalyticsPreference().allowed,null);
+    assert.equal(window.dataLayer,undefined);
+    ga.saveAnalyticsPreference(false);
+    assert.equal(saved.get(key),'no');
+    assert.equal(window.dataLayer,undefined);
+    ga.saveAnalyticsPreference(true);
+    assert.equal(saved.get(key),'yes');
+    assert.equal(window['ga-disable-G-TEST'],false);
+    const before=window.dataLayer.length;
+    saved.set(key,'no');
+    ga.restoreAnalyticsPreference({key:'cart'});
+    assert.equal(ga.getAnalyticsPreference().allowed,true);
+    ga.restoreAnalyticsPreference({key});
+    assert.equal(window['ga-disable-G-TEST'],true);
+    ga.trackLead('order');
+    assert.equal(window.dataLayer.length,before+1); // Consent update only.
+    assert.equal(window.dataLayer.at(-1)[0],'consent');
+    ga.restoreAnalyticsPreference();
+    saved.clear();
+    ga.restoreAnalyticsPreference({key:null});
+    assert.deepEqual(changes,[null,false,true,false,null]);
+    assert.equal(scripts.length,1);
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw Error('storage blocked')}});
+    ga.saveAnalyticsPreference(false);
+    assert.deepEqual(ga.getAnalyticsPreference(),{allowed:false,persisted:false});
+  } finally {
+    stop();
+    if(storage) Object.defineProperty(globalThis,'localStorage',storage);
+    else delete globalThis.localStorage;
+  }
+});

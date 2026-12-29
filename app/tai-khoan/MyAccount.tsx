@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect,type FormEvent} from "react";
-import {ArrowLeft,ArrowRight,Check,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,Package,RefreshCw,Ticket,UserRound} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,CheckCircle2,Eye,EyeOff,KeyRound,Leaf,LogOut,Package,RefreshCw,ShieldCheck,Ticket,UserRound} from "lucide-react";
+import {PrivacySettings,privacyHash} from "@/components/Analytics";
 import {customerRequest,listenSession,notifySession} from "@/components/Customer";
 import type {Profile,Purchases} from "@/lib/customer";
 import {otpCountdown,otpLifetimeSeconds} from "@/lib/customer-otp";
@@ -10,6 +11,16 @@ import s from "./account.module.css";
 
 type RecoveryMode="reset-send"|"reset-verify"|"reset";
 type FormMode="login"|"register"|RecoveryMode;
+const accountTabs=[
+  ["details","Thông tin cá nhân",UserRound,""],
+  ["password","Đổi mật khẩu",KeyRound,"#doi-mat-khau"],
+  ["privacy","Quyền riêng tư",ShieldCheck,privacyHash],
+  ["orders","Đơn hàng",Package,"#don-hang"],
+  ["leaves","Tích Lá",Leaf,""],
+  ["vouchers","Voucher",Ticket,""],
+] as const;
+const tabHash=(id:string)=>accountTabs.find(t=>t[0]===id)?.[3]??"";
+const showsHistory=(id:string)=>id==="orders"||id==="leaves"||id==="vouchers";
 const labels={"login":"Đăng nhập","register":"Đăng ký","reset-send":"Gửi mã xác minh","reset-verify":"Xác minh và tiếp tục","reset":"Lưu mật khẩu mới"};
 const cash=new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND"});
 const date=(v:string)=>v&&!Number.isNaN(Date.parse(v))?new Date(v).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}):"";
@@ -176,7 +187,7 @@ export default function MyAccount(){
     showCheckout(new URLSearchParams(window.location.search).get("checkout")==="1");
     const readMode=()=>{
       const hash=window.location.hash;
-      choose(hash==="#don-hang"?"orders":hash==="#doi-mat-khau"?"password":"details");
+      choose(accountTabs.find(t=>t[3]===hash)?.[0]??"details");
       recoverWithCode(null);
       change(hash==="#dang-ky"?"register":hash==="#quen-mat-khau"?"reset-send":"login");
       fail("");info("");
@@ -199,7 +210,7 @@ export default function MyAccount(){
     return ()=>{alive=false;};
   },[checkout,profile?.verified,profile?.email,retry]);
   useEffect(()=>{
-    if(!profile?.verified||tab==="details"||tab==="password")return;
+    if(!profile?.verified||!showsHistory(tab))return;
     // Recheck after returning from another tab, e.g. the confirmation email.
     // A hidden tab only refreshes on resume.
     const resume=()=>{if(document.visibilityState==="visible")again(n=>n+1);};
@@ -253,7 +264,7 @@ export default function MyAccount(){
         info("Đã đổi mật khẩu. Các thiết bị khác đã đăng xuất.");
       }else if(action==="edit")info("Đã lưu thông tin nhận hàng.");
       else {
-        window.history.replaceState(null,"",checkout?accountUrl:tab==="orders"?"/tai-khoan#don-hang":tab==="password"?"/tai-khoan#doi-mat-khau":"/tai-khoan");
+        window.history.replaceState(null,"",checkout?accountUrl:accountUrl+tabHash(tab));
         info(action==="register"?"Đã tạo tài khoản GUO.":action==="verify"?"Đã xác minh email.":action==="reset"?"Đã cập nhật mật khẩu.":"");
       }
     }
@@ -279,7 +290,11 @@ export default function MyAccount(){
       <a className="guo-logo" href="/"><span>GUO</span><small>Mỹ phẩm xanh sạch</small></a>
       <a className={s.back} href={checkout?"/?checkout=1":"/"}><ArrowLeft size={17}/>{checkout?"Quay lại đơn hàng":"Về cửa hàng"}</a>
     </header>
-    {profile===undefined?<p className={s.pending} role="status">Đang tải tài khoản…</p>:!profile?
+    {profile===undefined?<p className={s.pending} role="status">Đang tải tài khoản…</p>:!profile&&tab==="privacy"?
+    <section className={s.panel+" "+s.guestPrivacy}>
+      <PrivacySettings guest/>
+      <a className={s.back} href="#dang-nhap"><ArrowLeft size={17}/>Quay lại đăng nhập</a>
+    </section>:!profile?
     <section className={reset?s.access+" "+s.resetAccess:s.access}>
       <div className={s.visual} aria-hidden="true"/>
       <div className={s.entry}>
@@ -302,6 +317,7 @@ export default function MyAccount(){
             <button className="guo-primary" type="submit" disabled={busy}>{busy?"Đang xử lý…":labels[mode]}<ArrowRight size={18}/></button>
           </form>
           {mode==="register"&&<p className={s.hint}>Dùng mật khẩu riêng cho GUO. Sau khi đăng ký, hãy xác minh email để đặt hàng và tích Lá.</p>}
+          <a className={s.privacyLink} href={privacyHash} target="_blank" rel="noopener"><ShieldCheck size={17}/>Quyền riêng tư</a>
         </>}
       </div>
     </section>:
@@ -314,23 +330,23 @@ export default function MyAccount(){
         <aside>
           {history&&<div className={s.rewards}><Leaf size={24}/><strong>{history.points} Lá</strong><span>{history.rank}</span></div>}
           <nav aria-label="Trang cá nhân">
-            {([["details","Thông tin cá nhân",UserRound],["password","Đổi mật khẩu",KeyRound],["orders","Đơn hàng",Package],["leaves","Tích Lá",Leaf],["vouchers","Voucher",Ticket]] as const).map(([id,label,Icon])=>
+            {accountTabs.map(([id,label,Icon,hash])=>
               <button key={id} aria-pressed={tab===id} disabled={busy} onClick={()=>{
                 if(id===tab)return;
                 choose(id);fail("");info("");recoverWithCode(null);
-                window.history.replaceState(null,"",id==="orders"?"/tai-khoan#don-hang":id==="password"?"/tai-khoan#doi-mat-khau":"/tai-khoan");
-                if(id!=="details"&&id!=="password"&&profile.verified&&!updating)refresh();
+                window.history.replaceState(null,"",accountUrl+hash);
+                if(showsHistory(id)&&profile.verified&&!updating)refresh();
               }}><Icon size={19}/>{label}</button>)}
           </nav>
         </aside>
         <div className={s.panel}>
-          {!profile.verified&&tab!=="password"&&<section className={s.verify}>
+          {!profile.verified&&tab!=="password"&&tab!=="privacy"&&<section className={s.verify}>
             <b>{checkout?"Xác minh email để tiếp tục đặt hàng":"Xác minh email để đặt hàng, xem Lá và voucher"}</b><p>{profile.email}</p>
             {sent?<VerifyEmail sentAt={sentAt} busy={busy} submit={submit} resend={()=>act("verify-send")}/>
               :<button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>Gửi mã xác minh</button>}
           </section>}
-          {tab!=="password"&&alert}
-          {tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}
+          {tab!=="password"&&tab!=="privacy"&&alert}
+          {tab==="privacy"?<PrivacySettings/>:tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}
             restart={()=>chooseRecovery("reset-send")} back={()=>chooseRecovery(null)}/>:<>
             <h2>Đổi mật khẩu</h2>
             <form className={s.security} key={formId} onSubmit={e=>submit(e,"change-password")}>

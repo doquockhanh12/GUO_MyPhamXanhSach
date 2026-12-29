@@ -5,6 +5,44 @@ export type PriorityTopic = InterestTopic | "other";
 type PriceTool = "sort_asc" | "sort_desc" | "range_under_150k" | "range_150k_300k" | "range_300k_500k" | "range_from_500k";
 
 const measurementId = process.env.NEXT_PUBLIC_GA_ID ?? "";
+const preferenceKey = "guo-analytics-v1";
+let preference: { allowed: boolean | null; persisted: boolean } | undefined;
+const listeners = new Set<() => void>();
+
+// One browser preference for the storefront, the notice and the account page.
+export const getAnalyticsPreference = () => preference;
+export function subscribeAnalytics(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function applyPreference(allowed: boolean | null, persisted: boolean) {
+  if (preference?.allowed === allowed && preference.persisted === persisted) return;
+  preference = { allowed, persisted };
+  setAnalyticsConsent(allowed === true);
+  listeners.forEach(listener => listener());
+}
+
+export function saveAnalyticsPreference(allowed: boolean) {
+  try {
+    localStorage.setItem(preferenceKey, allowed ? "yes" : "no");
+  } catch {
+    applyPreference(allowed, false);
+    return;
+  }
+  applyPreference(allowed, true);
+}
+
+export function restoreAnalyticsPreference(event?: StorageEvent) {
+  if (event && event.key !== null && event.key !== preferenceKey) return;
+  try {
+    const saved = localStorage.getItem(preferenceKey);
+    applyPreference(saved === "yes" ? true : saved === "no" ? false : null, true);
+  } catch {
+    applyPreference(preference?.allowed ?? null, false);
+  }
+}
+
 const denied = {
   analytics_storage: "denied",
   ad_storage: "denied",

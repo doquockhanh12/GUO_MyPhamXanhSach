@@ -40,6 +40,10 @@
 .rewards strong {font-size:26px;font-weight:600}
 .rewards span {width:100%;font-size:14px}
 .panel {padding:clamp(20px,3vw,40px);background:white;border:1px solid var(--guo-line);border-radius:18px;min-width:0}
+.guestPrivacy {width:min(94%,700px);margin:clamp(24px,6vh,68px) auto}
+.main .guestPrivacy .back {margin:24px auto 0}
+.main .privacyLink {display:flex;align-items:center;gap:7px;margin:18px auto 0;width:fit-content;color:var(--guo-plum);font-weight:500;font-size:14px}
+.main .privacyLink:hover {text-decoration:underline;text-underline-offset:3px}
 .panel>p {margin-bottom:14px}
 .security>.text {margin-top:-10px}
 .security>.text {justify-self:end}
