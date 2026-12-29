@@ -283,3 +283,59 @@ test('Read-only Odoo sessions are logged safely and never retried with another k
     assert.doesNotMatch(logs.join(' '),/private trace|12345678|example.test|test-only|catalog-read-only/);
   }finally{createFailure=false;console.warn=warn;}
 });
+
+test('Change password requires the right GUO session, current password, and a distinct valid replacement',async()=>{
+  const body={email,currentPassword:'replacement-example',password:'new-unique-password'};
+  const s=cookie(await request('login',{email,password:body.currentPassword}));
+  const change=patch=>request('change-password',{...body,...patch},s);
+  assert.equal((await request('change-password',body)).status,401);
+  assert.equal((await request('change-password',body,s,'https://elsewhere.example')).status,403);
+  assert.equal((await change({email:'wrong@example.test'})).status,401);
+  for(const password of [null,'short',' '.repeat(10),'a'.repeat(129),body.currentPassword]){
+    assert.equal((await change({password})).status,400);
+  }
+  assert.equal((await change({currentPassword:null})).status,400);
+  assert.equal((await change({currentPassword:'incorrect-current'})).status,401);
+  assert.equal((await (await read(s)).json()).profile.email,email);
+  assert.equal((await request('login',{email,password:body.currentPassword})).status,200);
+});
+test('Change password retires old sessions and unused codes, keeps verified details, and sends no mail',async()=>{
+  const body={email,currentPassword:'replacement-example',password:'  valid-new-password  '};
+  const login=()=>request('login',{email,password:body.currentPassword});
+  const old=cookie(await login()),s=cookie(await login());
+  const profile=(await (await read(s)).json()).profile;
+  const original=Date.now;
+  let proof;
+  try{
+    Date.now=()=>original()+150000;
+    proof=cookie(await request('reset-send',{email}),'proof');
+    assert.ok(proof);
+  }finally{Date.now=original;}
+  const count=calls.length;
+  const r=await request('change-password',{...body,name:'Do not change',verified:false},s+'; '+proof);
+  assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{profile});
+  assert.equal(calls.length,count);
+  assert.equal(cookie(r,'proof'),'__Host-guo_proof=');
+  assert.notEqual(cookie(r),s);
+  assert.deepEqual((await (await read(cookie(r))).json()).profile,profile);
+  for(const stale of [s,old])assert.equal((await (await read(stale)).json()).profile,null);
+  assert.equal((await request('reset',{email,password,code},proof)).status,400);
+  assert.equal((await login()).status,401);
+  assert.equal((await request('login',{email,password:body.password})).status,200);
+  assert.ok([...store.values()].every(x=>!x.value.includes(body.password)));
+});
+test('An unverified account stays unverified on change and repeated wrong passwords are rate limited',async()=>{
+  const email='unverified@example.test';
+  const s=cookie(await request('register',{...user,email}));
+  const body={currentPassword:password,password:'unverified-new-password'};
+  const r=await request('change-password',body,s);
+  assert.equal(r.status,200);
+  assert.equal((await r.json()).profile.verified,false);
+  assert.equal((await read(cookie(r),true)).status,403);
+  for(let i=0;i<8;i++){
+    assert.equal((await request('change-password',{...body,password:'something-else'},cookie(r))).status,401);
+  }
+  assert.equal((await request('change-password',{currentPassword:body.password,password},cookie(r))).status,429);
+  assert.equal((await request('login',{email,password:body.password})).status,429);
+});

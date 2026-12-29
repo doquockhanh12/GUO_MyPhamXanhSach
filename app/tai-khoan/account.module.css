@@ -41,6 +41,11 @@
 .rewards span {width:100%;font-size:14px}
 .panel {padding:clamp(20px,3vw,40px);background:white;border:1px solid var(--guo-line);border-radius:18px;min-width:0}
 .panel>p {margin-bottom:14px}
+.security>.text,.security .options {margin-top:-10px}
+.security>.text {justify-self:end}
+.security .options {display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.security .hint {line-height:1.6}
+.security .success {background:#ecf7f2;padding:10px 14px;border-radius:9px}
 .verify {border-left:3px solid var(--guo-teal);padding:14px 18px;background:#f2f8f5;margin-bottom:24px;border-radius:0 10px 10px 0}
 .verify p,.verify form {margin:6px 0 10px}
 .entry>p+form {margin-top:22px}
@@ -59,7 +64,8 @@
   .main .entry {padding:24px 20px}
   .visual {min-height:130px;background-position:center}
   .workspace {gap:16px}
-  .workspace nav {grid-template-columns:1fr 1fr}
+  .workspace nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace nav button:last-child:nth-child(odd) {grid-column:1/-1}
   .main .workspace nav button {padding:12px 8px;font-size:13px;gap:6px}
   .main .intro {margin-bottom:5px;align-items:baseline}
   .intro .text {font-size:13px;gap:4px}

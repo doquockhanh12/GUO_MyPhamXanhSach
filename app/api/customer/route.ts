@@ -17,6 +17,22 @@ function passwordHash(password:string,salt:string){
     scrypt(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024},(err,key)=>err?reject(err):resolve(key.toString('hex')));
   });
 }
+const validPassword=(v:unknown):v is string=>typeof v==='string'&&v.length>=10&&v.length<=128&&!!v.trim();
+const invalidPassword=()=>failure('Mật khẩu cần từ 10 đến 128 ký tự.');
+const tooManyFailures=(a:Account)=>Number(a.failures)>=8&&Number(a.lastFailure)>Date.now()-900000;
+async function failedPassword(key:string,a:Account,etag:string){
+  a.failures=(Number(a.lastFailure)>Date.now()-900000?(a.failures||0):0)+1;
+  a.lastFailure=Date.now();
+  await save(key,a,etag);
+}
+async function replacePassword(a:Account,password:string,etag:string){
+  a.salt=hex(16);
+  a.digest=await passwordHash(password,a.salt);
+  a.sessions=[];
+  delete a.challenge;
+  delete a.lastFailure;
+  return setCookie(await signIn(a,etag),proof,'',0);
+}
 function reply(body:CustomerResponse,status=200){
   return Response.json(body,{status,headers:{'Cache-Control':'private, no-store, max-age=0','Vary':'Cookie','X-Content-Type-Options':'nosniff'}});
 }
@@ -97,6 +113,22 @@ async function post(req:Request){
   try{b=JSON.parse(text);if(!b||Array.isArray(b)||typeof b!=='object')throw new Error();}
   catch{return failure('Dữ liệu không hợp lệ.');}
   const action=safe(b.action);
+  if(action==='change-password'){
+    const current=await session(req);
+    if(!current)return locked();
+    const {data:a,key,etag}=current;
+    if(b.email!==undefined&&safe(b.email).toLowerCase()!==a.email)return locked();
+    const {currentPassword,password}=b;
+    if(!validPassword(currentPassword))return failure('Vui lòng kiểm tra mật khẩu hiện tại.');
+    if(!validPassword(password))return invalidPassword();
+    if(password===currentPassword)return failure('Mật khẩu mới phải khác mật khẩu hiện tại.');
+    if(tooManyFailures(a)||!await rateLimit(req,'auth',36))return busy();
+    if(!equal(await passwordHash(currentPassword,a.salt),a.digest)){
+      await failedPassword(key,a,etag);
+      return failure('Mật khẩu hiện tại chưa đúng.',401);
+    }
+    return replacePassword(a,password,etag);
+  }
   if(action==='logout'||action==='edit'){
     const current=await session(req);
     if(action==='logout'){
@@ -124,7 +156,7 @@ async function post(req:Request){
     if(!current||current.key!==key)return locked();
   }
   const password=typeof b.password==='string'?b.password:'';
-  if(['register','login','reset'].includes(action)&&(password.length<10||password.length>128||!password.trim()))return failure('Mật khẩu cần từ 10 đến 128 ký tự.');
+  if(['register','login','reset'].includes(action)&&!validPassword(password))return invalidPassword();
   if(action==='login'||action==='register'){
     if(!await rateLimit(req,'auth',36))return busy();
     const prev=await load<Account>(key);
@@ -136,13 +168,11 @@ async function post(req:Request){
       return signIn({...contact,email,verified:false,sessions:[],salt,digest:await passwordHash(password,salt)});
     }
     const a=prev?.data;
-    if(a&&Number(a.failures)>=8&&Number(a.lastFailure)>Date.now()-900000)return busy();
+    if(a&&tooManyFailures(a))return busy();
     const digest=await passwordHash(password,a?.salt||hex(16));
     if(!a||!prev)return invalid();
     if(!equal(digest,a.digest)){
-      a.failures=(Number(a.lastFailure)>Date.now()-900000?(a.failures||0):0)+1;
-      a.lastFailure=Date.now();
-      await save(key,a,prev.etag);
+      await failedPassword(key,a,prev.etag);
       return invalid();
     }
     return signIn(a,prev.etag);
@@ -175,13 +205,13 @@ async function post(req:Request){
     await save(key,a,saved.etag);
     return badCode();
   }
-  delete a.challenge;
-  a.sessions=[];
   if(purpose==='reset'){
     if(!a.verified){a.name='Khách GUO';a.phone='';a.address='';}
-    a.salt=hex(16);
-    a.digest=await passwordHash(password,a.salt);
+    a.verified=true;
+    return replacePassword(a,password,saved.etag);
   }
+  delete a.challenge;
+  a.sessions=[];
   a.verified=true;
   return setCookie(await signIn(a,saved.etag),proof,'',0);
 }
