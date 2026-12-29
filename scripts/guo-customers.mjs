@@ -6,11 +6,11 @@ const ok=(b,label)=>{if(!b)throw Error(label)};
 const hash=v=>createHash('sha256').update(v.trim()).digest('hex');
 const ctx={lang:'vi_VN',active_test:false};
 const guard=process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='production'&&process.env.VERCEL_GIT_COMMIT_REF==='main'
-  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Check scoped export menus and delivery workflow metadata in GUO"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
+  &&process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Prepare GUO after-sales request and voucher display fields"&&process.env.ODOO_URL?.replace(/\/$/,'')===site
   &&process.env.ODOO_CUSTOMER_API_KEY?.trim()&&process.argv[2]==='--check-cfg';
 async function rpc(model,method,params,retry=true){
   const readOnly=['search_read','get_view','search_count'].includes(method);
-  if(!readOnly&&!(false))throw Error('scope');
+  if(!readOnly&&!(model==='ir.model.fields'&&method==='create'&&params.vals_list.length<=8&&params.vals_list.every(f=>legalFields.includes(f.name))))throw Error('scope');
   await pause(345);
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+process.env.ODOO_CUSTOMER_API_KEY.trim()};
   if(process.env.ODOO_DB)headers['X-Odoo-Database']=process.env.ODOO_DB;
@@ -39,22 +39,58 @@ const cfgSettings=()=>read('res.company',[['id','=',1]],policy);
 const cfgViews=()=>read('ir.ui.view',configDomain,['model','arch_db','active','name','inherit_id','priority']);
 const cfgTeams=()=>read('crm.team',teamDomain,['name','active','member_ids','alias_id','user_id']);
 const teamViews=()=>Promise.all(['form','list'].map(typ=>view('crm.team',typ)));
+const modelId=async model=>(await read('ir.model',[['model','=',model]],['id'],1))[0].id;
+const field=async(model,name,ttype,field_description,opt={})=>{
+ const [item]=await read('ir.model.fields',[['model','=',model],['name','=',name]],['ttype','state','store','compute','depends','readonly']);
+ if(item){ok(item.state==='manual'&&item.ttype===ttype&&(!opt.compute||item.compute===opt.compute),'field conflict '+name);return item.id}
+ const vals={name,model_id:await modelId(model),ttype,field_description,state:'manual',copied:false,...opt};
+ const [id]=await rpc('ir.model.fields','create',{vals_list:[vals]});return id;
+};
+const actName='GUO · Đã nhận hàng từ tài khoản đã xác minh';
+const inspectCode="if records:\n    raise UserError('Chưa mở xác nhận nhận hàng.')\naction={'type':'ir.actions.client','tag':'reload'}";
+const snapshot=()=>read('sale.order',[['x_guo_web_ref','=like','GUO-%']],['write_date','state','x_guo_care_id','picking_ids','amount_total'],1000);
+const compare=async before=>ok(JSON.stringify(await snapshot())===JSON.stringify(before),'sales changed');
+const actions=async ids=>read('ir.actions.server',[['id','in',ids]],['code','model_name']);
+const patchCode=async(id,orig,code)=>{
+ const [a]=await actions([id]); ok(a&&[orig,hash(code)].includes(hash(a.code)),'conflict action '+id);
+ if(hash(a.code)!==hash(code))await rpc('ir.actions.server','write',{ids:[id],vals:{code}});
+ ok(hash((await actions([id]))[0].code)===hash(code),'verify '+id);
+};
+const upsert=async(name,model,type,arch_db,parent)=>{
+ const [prior]=await read('ir.ui.view',[['name','=',name]],['model','type','active','arch_db','inherit_id']);
+ if(prior){ok(prior.model===model&&prior.active&&prior.type===type&&hash(prior.arch_db)===hash(arch_db),'inspect view '+name);return prior.id}
+ const [id]=await rpc('ir.ui.view','create',{vals_list:[{name,model,type,arch_db,priority:1300,...(parent?{mode:'extension',inherit_id:parent}:{mode:'primary'})}]});return id;
+};
+
+const specs=[["x_guo_arrived_at","datetime","Đơn vị vận chuyển báo giao lúc"],["x_guo_rma","char","Trạng thái yêu cầu trả hàng"],["x_guo_rma_items","text","Sản phẩm yêu cầu trả"],["x_guo_rma_reason","text","Lý do trả hàng"],["x_guo_rma_photo1","binary","Ảnh minh chứng 1"],["x_guo_rma_photo2","binary","Ảnh minh chứng 2"],["x_guo_rma_feedback","char","Lý do từ chối"],["x_guo_rma_date","datetime","Ngày yêu cầu trả hàng"]];
+const threshold=i=>"x_guo_min_display_"+i;
+const legalFields=[...specs.map(a=>a[0]),...tiers.map(threshold)];
+const write=(model,id,vals)=>rpc(model,'write',{ids:[id],vals});
+const constant=async()=>JSON.stringify([await cfgSettings(),await snapshot(),await rpc('x_guo_customer_care','search_count',{domain:[]})]);
 async function main(){
-const teams=await cfgTeams();for(const t of teams)log('team',[t.id,t.name,t.active,!!t.user_id,t.member_ids.length,!!t.alias_id]);
-const views=await read('ir.ui.view',[['active','=',true],['name','ilike','guo']],['model','name','arch_db','inherit_id','type'],160);
-log('custom',views.map(v=>[v.id,v.name,v.type]));
-for(const v of views.filter(v=>v.arch_db.includes('o_pager')||v.type==='qweb'||v.arch_db.includes('o_web_client'))){
-log('styles',[v.id,v.name,v.inherit_id,v.arch_db.match(/[^\n]{0,84}(?:o_pager|o_web_client|o_control_panel|o_main_navbar|<style|<xpath)[^\n]{0,150}/g)?.slice(0,7)])}
-const root=await read('ir.ui.view',[['key','=','web.webclient_bootstrap']],['name','arch_db','active']);for(const r of root)log('style root',[r.id,r.name,r.arch_db.match(/<t (t-call|t-set)="[^"]+"/g)?.slice(0,12)]);
-const tech=await read('ir.model.fields',[['model','in',['stock.return.picking','stock.return.picking.line','crm.team']],['name','in',['product_return_moves','picking_id','return_reason_id','move_id','quantity','product_id','invoicing_target','invoice_target','invoiced_target']]],['name','model','required']);
-log('tech',tech.map(x=>[x.name,x.model,x.required]));
-const getFields=await read('ir.model.fields',[['model','in',['sale.order','crm.lead','stock.picking']],['name','=','x_guo_flow']],['name','model','depends','compute','store']);
-log('stage fields',getFields.map(r=>[r.id,r.model,r.depends,hash(r.compute),r.store]));
-const acts=await read('ir.actions.server',[['id','in',[792,897]]],['code']);log('guards',acts.map(a=>[a.id,hash(a.code)]));
-const list=await read('ir.actions.act_window',[['id','in',[895,896,793]]],['name','res_model','view_id']);log('lists',list);
-const flows=await read('crm.lead',[['x_guo_order_id','!=',false]],['team_id','x_guo_flow'],500);log('teams orders',flows.reduce((a,r)=>({...a,[r.team_id?.[0]]:1+(a[r.team_id?.[0]]||0)}),{}));
-const products=await read('product.template',[['default_code','in',["44499-P44499","43600-P43600","43115-P43115","44335-P44335","35700-P35700","38315-V38316","38315-V38317","38315-V44150","8973-V42414","8973-V42415","38980-P38980","20673-P20673","17404-V41848","17404-V41847","18664-V41850","18664-V41849","26613-P26613","7016-P7016","8982-P8982","18194-P18194","9470-P9470","7005-P7005","18658-V21433","18658-V21435","18658-V21434","19555-P19555","38147-V38148","38147-V38149","38147-V41986","42737-V42746","42737-V42747","43736-P43736","42129-V42386","42129-V42387","43558-P43558","43408-V43409","43408-V43410","42918-V42938","42918-V42939","42918-V42941","42918-V42937","44363-V44392","44363-V44393","44363-V44394","44363-V44395","30413-V30487","30413-V30486","30413-V30485","30413-V30484","30413-V30483","30413-V30482","30413-V30480","30413-V30481","9631-P25062","9631-V25071","9631-V25070","9631-P25676","9631-P25057","9631-V28530","9631-V25069","9631-V25065","9631-V25067","24094-V25112","24094-V25111","24094-V25110","24094-V25109","20866-P20866","15254-V15269","15254-V15268","43758-V44085","43758-V44086","43758-V44087","43758-V44088","43758-V44083","43758-V44084","43384-P43384","26524-P26524","40901-V40902","40901-V40903","40901-V40905","40901-V40904","40901-V40907","40901-V40906","40941-P40941","40950-P40950","40909-P40909","40959-V40961","40959-V40963","40959-V40960","40959-V40962","44043-V44055","44043-V44054","43515-P43515","43436-V43446","43436-V43447","43436-P42284","43336-V43349","43336-V43347","43336-V43348","43336-V43345","43336-V43346","41944-P41944","41943-P41943","41935-P41935","30119-V30166","30119-V30171","30119-V30169","30119-V30170","30119-V30167","30119-V30168","28351-V28376","28351-V28375","28351-V28374","28351-V28373","25382-V28577","25382-V28576","25382-V28575","25382-V28574","25383-V28927","25383-V28926","25383-V28925","25383-V28924","25381-V29056","25381-V29055","25381-V29054","25381-V29053","25380-V25515","25380-V25519","25380-V25523","25380-V25521","25380-V25526","25380-V25525","25379-V25484","25379-V25482","25379-V25480","25379-V25478","25384-V25472","25384-V25473","25378-V30635","25378-V30634","25378-V30633","25378-V30632","25378-V30631","25378-V30630","25378-V30628","25378-V30629","28899-V39931","28899-V39932","28839-P28839","28888-P28888","27352-V39934","27345-P27345","20994-P20994","14035-P14035","14037-P14037","21329-P21329","14039-P14039","21328-V39933","20132-P20132","20131-P20131","20988-P20988","20998-P20998","21333-P21333","14038-P14038"]],['active','=',true]],['list_price'],200);
-const a=products.map(p=>p.list_price).sort((x,y)=>x-y);
-log('prices',[a.length,a.filter(v=>v<300000).length,a.filter(v=>v<100000).length,(a[81]+a[82])/2]);
+const base=await constant();
+const wizard=await read('ir.model',[['model','ilike','return'],['model','ilike','stock']],['model']);log('return models',wizard.map(w=>w.model));
+for(const r of wizard.filter(m=>m.model.includes('picking'))){const cols=await read('ir.model.fields',[['model','=',r.model]],['name','required'],100);log(r.model,cols.map(q=>[q.name,q.required]));}
+const teams=await cfgTeams();ok(teams.length===2&&teams.every(t=>t.active&&t.member_ids.length>=2&&t.alias_id&&t.user_id),'teams');
+const targets=await read('ir.model.fields',[['model','=','crm.team'],['name','ilike','target']],['name']);log('target names',targets.map(r=>r.name));
+const menus=await cfgMenus();ok(menus.some(a=>a.parent_id[0]===327&&a.id===331&&a.action.endsWith(',308')),'member menu');
+const fields=await read('ir.model.fields',[['model','=','sale.order'],['name','in',specs.map(a=>a[0])]],['name','ttype']);
+if(fields.length===0){
+ const model_id=await modelId('sale.order');
+ const vals_list=specs.map(([name,ttype,field_description])=>({name,model_id,ttype,field_description,state:'manual',copied:false}));
+ log('created after-sales fields',(await rpc('ir.model.fields','create',{vals_list})).length)
+}else ok(fields.length===specs.length,'check sale fields');
+const coFields=await read('ir.model.fields',[['model','=','res.company'],['name','in',tiers.map(threshold)]],['name']);
+if(!coFields.length){
+ const model_id=await modelId('res.company');
+ const vals_list=tiers.map(i=>({name:threshold(i),model_id,ttype:'char',field_description:'Điều kiện mức '+i,state:'manual',copied:false,readonly:true,store:false,depends:'x_guo_leaf_min,x_guo_value_'+i,
+ compute:"for c in self:\n    m=int(c.x_guo_leaf_min or 0)\n    v=int(c.x_guo_value_"+i+" or 0)\n    digits=str(max(m,v))\n    result=''\n    while len(digits)>3:\n        result='.'+digits[-3:]+result\n        digits=digits[:-3]\n    c['"+threshold(i)+"']=('Từ ' if m>v else 'Trên ')+digits+result"}));
+ log('created display fields',(await rpc('ir.model.fields','create',{vals_list})).length);
+}
+const [display]=await read('res.company',[['id','=',1]],tiers.map(threshold));log('per tier',display);
+const [v]=await read('ir.ui.view',[['id','=',2855]],['arch_db']);log('target form',v.arch_db.slice(0,340));
+const deps=await read('ir.filters',[['model_id','in',['crm.lead','sale.order']]],['domain','context'],500);log('literal filters',deps.filter(d=>/Bán hàng|Trang web/.test(d.domain+d.context)).length);
+const pick=(await view('stock.picking','form',2612)).arch;log('return wizard',pick.match(/<button[^>]{0,380}Trả hàng[^>]*>/g)?.map(a=>a.slice(0,130)));
+ok(await constant()===base,'check business data');
 }
 if(guard){try{await main();log('finished',true)}catch(e){log('stopped',/^[a-zA-Z0-9 ._-]{1,80}$/.test(e.message)?e.message:'review')}}
