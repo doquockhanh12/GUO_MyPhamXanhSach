@@ -1,4 +1,5 @@
 import 'server-only';
+import {otpLifetimeSeconds} from '@/lib/customer-otp';
 import {syncBuyer,tagId} from '@/lib/customer-directory';
 import {odooApi} from '@/lib/odoo';
 import type {Profile, Purchases} from '@/lib/customer';
@@ -91,7 +92,7 @@ export async function sendCustomerCode(email:string, code:string, reset:boolean)
     email_values:{email_to:email,email_cc:false,recipient_ids:[[6,0,[]]],recipient_cc_ids:[[6,0,[]]],
       attachment_ids:[[6,0,[]]],model:false,res_id:false,auto_delete:true,
       subject:'GUO • Mã '+action,
-      body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực 10 phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>'}
+      body_html:'<p>Để '+action+' cho tài khoản mua hàng GUO, hãy nhập mã sau trên trang bạn vừa mở.</p><p style="font-size:26px"><strong>'+code+'</strong></p><p>Mã có hiệu lực '+(otpLifetimeSeconds/60)+' phút kể từ lúc tạo. Nếu yêu cầu gửi lại, hãy dùng mã mới nhất. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua thư.</p>'}
   });
   if(!Number.isSafeInteger(mailId)||mailId<=0)throw failureStage('mail.template','send_mail','invalid-id');
   // Reset requests for unknown addresses deliberately return the same public response.

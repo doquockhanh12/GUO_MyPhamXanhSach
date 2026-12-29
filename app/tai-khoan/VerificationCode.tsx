@@ -1,10 +1,12 @@
 "use client";
 import { useId, useState } from "react";
 import { Clock3 } from "lucide-react";
+import type { otpCountdown } from "@/lib/customer-otp";
 import s from "./account.module.css";
 
 // One native field keeps autofill, form validation, paste and keyboard navigation intact.
-export default function VerificationCode({ invalid }: { invalid: boolean }) {
+export default function VerificationCode({ invalid, timer }: { invalid: boolean; timer: ReturnType<typeof otpCountdown> }) {
+  const expired = timer.remaining===0;
   const id = useId();
   const [digits, setDigits] = useState("");
   const [selection, setSelection] = useState([0, 0]);
@@ -14,10 +16,12 @@ export default function VerificationCode({ invalid }: { invalid: boolean }) {
   return <div className={s.codeField}>
     <div className={s.codeTop}>
       <label htmlFor={id}>Mã xác minh</label>
-      <span id={id+"-hint"}><Clock3 size={16} aria-hidden/>Hiệu lực 10 phút</span>
+      <span id={id+"-hint"} role="timer" data-urgent={timer.remaining<=30}>
+        <Clock3 size={16} aria-hidden/>{expired?"Hết hạn":"Còn"} {timer.clock}
+      </span>
     </div>
     <div className={s.digits}>
-      <input id={id} name="code" required type="text" inputMode="numeric"
+      <input id={id} name="code" disabled={expired} required type="text" inputMode="numeric"
         pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code"
         aria-invalid={invalid} aria-describedby={id+"-hint"} value={digits}
         onChange={e=>{
@@ -50,5 +54,6 @@ export default function VerificationCode({ invalid }: { invalid: boolean }) {
         {digits[i]}
       </span>)}
     </div>
+    {expired&&<p className={s.alert} role="alert">Mã đã hết hạn. Chọn “Gửi lại mã” để nhận mã mới.</p>}
   </div>;
 }

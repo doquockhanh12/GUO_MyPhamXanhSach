@@ -1,4 +1,5 @@
 import {createHash,randomBytes,randomInt,scrypt,timingSafeEqual} from 'node:crypto';
+import {otpLifetimeSeconds,otpResendSeconds} from '@/lib/customer-otp';
 import {validCustomerEmail} from '@/lib/customer-email';
 import {load,save,Conflict,type Account} from '@/lib/customer-store';
 import {queueCustomerSync} from '@/lib/customer-reconcile';
@@ -189,13 +190,14 @@ async function post(req:Request){
   const a=saved?.data;
   if(isSend){
     const nonce=hex();
-    const sent=()=>setCookie(reply({sent:true}),proof,nonce,600);
+    const issuedAt=Date.now();
+    const sent=()=>setCookie(reply({sent:true,issuedAt}),proof,nonce,otpLifetimeSeconds);
     if(!a||!saved)return sent();
     if(purpose==='verify'&&a.verified)return reply({profile:view(a)});
-    if(Number(a.lastSend)>Date.now()-60000)return failure('Vui lòng chờ một phút trước khi gửi lại mã.',429);
+    if(Number(a.lastSend)>issuedAt-otpResendSeconds*1000)return failure('Vui lòng chờ một phút trước khi gửi lại mã.',429);
     const code=randomInt(10000000,100000000).toString();
-    a.lastSend=Date.now();
-    a.challenge={purpose,expires:Date.now()+600000,tries:0,digest:hash(nonce+':'+purpose+':'+code)};
+    a.lastSend=issuedAt;
+    a.challenge={purpose,expires:issuedAt+otpLifetimeSeconds*1000,tries:0,digest:hash(nonce+':'+purpose+':'+code)};
     await save(key,a,saved.etag);
     try{await sendCustomerCode(email,code,purpose==='reset');}
     catch{return failure('Không thể xác nhận việc gửi mã. Vui lòng kiểm tra hộp thư hoặc thử lại sau một phút.',503);}
