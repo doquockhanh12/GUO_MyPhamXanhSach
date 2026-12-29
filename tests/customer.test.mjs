@@ -218,10 +218,15 @@ test('Track one GUO order through assignment, confirmation, split delivery and p
 });
 test('Reset with a native Odoo code rotates sessions, with no duplicate send',async()=>{
   const original=Date.now;
+  const info=console.info,submitted=[];
   try{
+    console.info=(...args)=>submitted.push(args.join(' '));
     Date.now=()=>original()+70000;
+    assert.equal((await request('reset-send',{email:'not-registered@example.test'})).status,200);
+    assert.deepEqual(submitted,[]);
     const r=await request('reset-send',{email});
     assert.equal(r.status,200);
+    assert.deepEqual(submitted,['[guo-customer-odoo] mail.template/send_mail accepted']);
     assert.equal(calls.filter(c=>c.path==='mail.template/send_mail').length,2);
     const proof=cookie(r,'proof');
     const recovery=await request('reset',{email,password:'replacement-example',code},proof);
@@ -230,7 +235,7 @@ test('Reset with a native Odoo code rotates sessions, with no duplicate send',as
     assert.equal((await request('login',user)).status,401);
     assert.equal((await request('login',{email,password:'replacement-example'})).status,200);
     assert.equal((await request('reset',{email,password,code},proof)).status,400);
-  }finally{Date.now=original;}
+  }finally{Date.now=original;console.info=info;}
 });
 test('Old versions cannot overwrite a newer profile',async()=>{
   await save('sample',{version:1});
