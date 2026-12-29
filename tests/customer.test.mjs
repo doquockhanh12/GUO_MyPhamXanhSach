@@ -22,7 +22,7 @@ export async function put(k,value,opts){
 }`;
 const hooks=registerHooks({
   resolve(name,c,next){
-    if(name==='next/server')return {url:'data:text/javascript,export function after(){throw Error("Unexpected preview sync")}',shortCircuit:true};
+    if(name==='next/server')return {url:'data:text/javascript,export function after(f){globalThis.queueForTest(f)}',shortCircuit:true};
     if(name==='server-only')return {url:'data:text/javascript,export default {}',shortCircuit:true};
     if(name==='@vercel/blob')return {url:'data:text/javascript,'+encodeURIComponent(mock),shortCircuit:true};
     if(name.startsWith('@/lib/'))return next(new URL('../'+name.slice(2)+'.ts',import.meta.url).href,c);
@@ -413,4 +413,53 @@ test('Email delivery allows a retry at 60s, replaces the previous challenge and 
     now+=120000;
     assert.equal((await verify(code,cookie(third,'proof'))).status,400);
   }finally{Date.now=realNow;}
+});
+
+test('Successful registration queues only the public profile, with one write across concurrent visits and retry',async()=>{
+  const name='Khách đăng ký',mail='directory@example.test',original=Date.now,fetch=globalThis.fetch,warn=console.warn;
+  const queue=[],writes=[],warnings=[];
+  const run=async()=>Promise.all(queue.splice(0).map(fn=>fn()));
+  let fail=true;
+  process.env.VERCEL_ENV='production';
+  globalThis.queueForTest=fn=>queue.push(fn);
+  console.warn=(...a)=>warnings.push(a.join(' '));
+  globalThis.fetch=async(url,opts)=>{
+    const data=JSON.parse(opts.body);
+    assert.equal(url.origin,'https://crm.example.test');
+    assert.equal(opts.headers.get('authorization'),'Bearer test-only');
+    if(url.pathname==='/json/2/res.partner.category/search_read')return Response.json([{id:20,active:true}]);
+    if(url.pathname==='/json/2/res.partner/search_read'){
+      assert.deepEqual(data.domain[0],['email_normalized','=',mail]);
+      if(fail)return Response.json({error:mail},{status:503});
+      return Response.json([]);
+    }
+    if(url.pathname==='/json/2/res.partner/create'){writes.push(data);return Response.json([23])}
+    throw Error('Unexpected endpoint');
+  };
+  try{
+    Date.now=()=>original()+3700000;
+    const registered=await request('register',{name,email:mail,password});
+    assert.equal(registered.status,200);
+    const session=cookie(registered);
+    assert.equal(queue.length,1);
+    assert.equal((await read(session,true)).status,403);
+    await run();
+    assert.equal(writes.length,0);
+    assert.ok(warnings.length);
+    assert.doesNotMatch(warnings.join(' '),/directory@example|test-only-unique-password/);
+    fail=false;
+    Date.now=()=>original()+3800000;
+    await Promise.all([read(session),read(session)]);
+    assert.equal(queue.length,2);
+    await run();
+    assert.equal(writes.length,1);
+    assert.deepEqual(writes[0].vals_list,[{name,email:mail,phone:false,street:false,type:'contact',
+      is_company:false,category_id:[[4,20,0]]}]);
+    await read(session);
+    await run();
+    assert.equal(writes.length,1);
+  }finally{
+    process.env.VERCEL_ENV='preview';
+    Date.now=original;globalThis.fetch=fetch;console.warn=warn;delete globalThis.queueForTest;
+  }
 });
