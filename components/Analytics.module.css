@@ -82,24 +82,31 @@ body:has(.privacy) .notice {display:none}
 .privacy {container-type:inline-size}
 .privacy :is(h1,h2) {font-size:24px;margin:0 0 10px}
 .privacy p {font-size:15px;line-height:1.65}
-.setting {margin:24px 0 20px;padding:22px 24px;border:1px solid var(--guo-line);border-radius:15px}
-.setting h3 {display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:18px}
-.setting h3 svg,.essential svg {color:var(--guo-teal)}
-.controls {display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-top:20px}
+.settings {margin:20px 0 16px;border-block:1px solid var(--guo-line)}
+.setting {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:19px 0}
+.setting + .setting {border-top:1px solid var(--guo-line)}
+.setting h3 {display:flex;align-items:center;gap:9px;margin:0 0 5px;font-size:17px}
+.setting h3 svg,.essential svg {color:var(--guo-teal);flex-shrink:0}
+.privacy .setting p,.privacy .essential p {font-size:14px;line-height:1.6;margin:0}
+.controls {display:flex;position:relative;align-items:center;flex:none}
 .controls [role=group] {display:flex;background:#f6f1f4;border-radius:12px;padding:4px;gap:4px}
 .controls button {
-  display:flex;align-items:center;justify-content:center;gap:5px;
-  min-width:86px;min-height:44px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  min-width:72px;min-height:40px;border-radius:9px;
   color:var(--guo-plum);font-weight:600;font-size:15px;
 }
-.controls button:hover {background:#eadfe6}
+.controls button:hover:enabled {background:#eadfe6}
 .controls button[aria-pressed=true] {color:white;background:var(--guo-plum)}
-.controls [role=status] {font-size:14px;color:var(--guo-teal)}
-.essential {display:flex;gap:10px;align-items:flex-start}
+.controls button:disabled {opacity:.6;cursor:default}
+.controls button:focus-visible,.problem button:focus-visible {outline:2px solid var(--guo-teal);outline-offset:2px}
+.controls [role=status] {position:absolute;top:100%;right:0;font-size:12px;line-height:1.4;color:var(--guo-teal)}
+.essential {display:flex;gap:9px;align-items:flex-start}
 .essential svg {margin-top:2px}
-.privacy .essential p {font-size:14px}
-@container (max-width:420px) {
-  .setting {padding:17px 15px}
-  .controls [role=group] {width:100%}
-  .controls button {flex:1;min-width:0}
+.privacy .problem {margin:0 0 14px;color:var(--guo-plum);font-size:14px}
+.problem button {text-decoration:underline;font-weight:600}
+@container (max-width:490px) {
+  .setting {align-items:stretch;flex-direction:column;gap:11px;padding:16px 0}
+  .controls {gap:12px;flex-wrap:wrap}
+  .controls [role=status] {position:static}
+  .controls button {min-height:42px}
 }

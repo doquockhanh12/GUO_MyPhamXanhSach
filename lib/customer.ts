@@ -8,4 +8,5 @@ export type Purchases = {
   orders:{ref:string; date:string; total:number; status:string; earned?:number; canReceive?:true; items?:ReturnItem[]; feedback?:string; returnItems?:string}[];
   events:{type:string; date:string; points:number; code:string; status:string; orderRef?:string; total?:number}[];
 };
-export type CustomerResponse = {profile?:Profile|null; history?:Purchases; error?:string; sent?:boolean; issuedAt?:number; resetAuthorized?:boolean};
+export type PrivacyChoices = {personalize:boolean; offers:boolean};
+export type CustomerResponse = {privacy?:PrivacyChoices; profile?:Profile|null; history?:Purchases; error?:string; sent?:boolean; issuedAt?:number; resetAuthorized?:boolean};

@@ -346,7 +346,7 @@ export default function MyAccount(){
               :<button type="button" className={s.text} disabled={busy} onClick={()=>act("verify-send")}>Gửi mã xác minh</button>}
           </section>}
           {tab!=="password"&&tab!=="privacy"&&alert}
-          {tab==="privacy"?<PrivacySettings/>:tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}
+          {tab==="privacy"?<PrivacySettings key={profile.email} verified={profile.verified}/>:tab==="password"?recover?<RecoveryForm {...recoveryProps} step={recover} email={profile.email}
             restart={()=>chooseRecovery("reset-send")} back={()=>chooseRecovery(null)}/>:<>
             <h2>Đổi mật khẩu</h2>
             <form className={s.security} key={formId} onSubmit={e=>submit(e,"change-password")}>

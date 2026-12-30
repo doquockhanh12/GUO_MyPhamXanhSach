@@ -4,7 +4,7 @@ import {validCustomerEmail} from '@/lib/customer-email';
 import {load,save,Conflict,type Account} from '@/lib/customer-store';
 import {session,sid,cookie} from '@/lib/customer-session';
 import {queueCustomerSync} from '@/lib/customer-reconcile';
-import {purchases,sendCustomerCode,confirmReceipt} from '@/lib/customer-odoo';
+import {accountPrivacy,purchases,sendCustomerCode,confirmReceipt} from '@/lib/customer-odoo';
 import type {CustomerResponse,Profile,ReturnRequest} from '@/lib/customer';
 
 export const runtime='nodejs';
@@ -130,6 +130,36 @@ async function post(req:Request){
   catch{return failure('Dữ liệu không hợp lệ.');}
   const action=safe(b.action);
   if(sizeLimit>8192&&action!=='return')return failure('Yêu cầu không hợp lệ.');
+  if(action==='privacy'||action==='privacy-set'){
+    const current=await session(req);
+    if(!current)return locked();
+    if(!current.data.verified)return failure('Xác minh email để đổi lựa chọn.',403);
+    const profile=view(current.data);
+    if(action==='privacy'){
+      if(Object.keys(b).length!==1)return failure('Yêu cầu không hợp lệ.');
+      try{return reply({privacy:await accountPrivacy(profile)});}
+      catch{return failure('Chưa tải được lựa chọn.',503);}
+    }
+    const {purpose,enabled}=b;
+    if(Object.keys(b).length!==3||(purpose!=='personalize'&&purpose!=='offers')||typeof enabled!=='boolean')
+      return failure('Lựa chọn không hợp lệ.');
+    if(!await rateLimit(req,'privacy',60))return busy();
+    // A short, private per-account lease prevents two tabs creating two plans.
+    // No choice or email is written to Blob.
+    const key='privacy-lock/'+hash(profile.email);
+    const lock=await load<{until:number}>(key);
+    if(lock&&lock.data.until>Date.now())return failure('Đang lưu lựa chọn khác. Hãy tải lại.',409);
+    const until=Date.now()+65000;
+    await save(key,{until},lock?.etag,true);
+    try{return reply({privacy:await accountPrivacy(profile,{purpose,enabled})});}
+    catch{return failure('Chưa xác nhận được thay đổi. Hãy tải lại để kiểm tra.',503);}
+    finally{
+      try{
+        const latest=await load<{until:number}>(key);
+        if(latest?.data.until===until)await save(key,{until:0},latest.etag,true);
+      }catch{/* The lease also expires automatically. */}
+    }
+  }
   if(action==='return'){
     const current=await session(req);
     if(!current)return locked();

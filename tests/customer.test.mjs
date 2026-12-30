@@ -46,6 +46,7 @@ const cookie=(r,kind='customer')=>r.headers.getSetCookie().find(s=>s.startsWith(
 const request=(action,body={},cookies=admin,source=origin)=>POST(new Request(api,{method:'POST',headers:{origin:source,cookie:cookies,'content-type':'application/json'},body:JSON.stringify({action,...body})}));
 const read=(cookies=admin,history=false)=>GET(new Request(api+(history?'?view=history':''),{headers:{cookie:cookies}}));
 const calls=[];
+let privacyFixture;
 let code,contacts=[],createFailure=false,unsafeTemplate=false,flowFixture;
 globalThis.fetch=async (url,opts)=>{
   assert.equal(url.origin,'https://crm.example.test');
@@ -77,6 +78,15 @@ globalThis.fetch=async (url,opts)=>{
     assert.deepEqual(data.domain[0],['email_normalized','=',email]);
     assert.deepEqual(data.domain.at(-1),['user_ids','not any',[['share','=',false]]]);
     return Response.json(contacts);
+  }
+  if(path==='ir.actions.server/run'&&data.ids[0]===916){
+    assert.deepEqual(data.ids,[916]);
+    const {guo_purpose,guo_enabled,...ctx}=data.context;
+    assert.deepEqual(ctx,{active_model:'res.partner',active_id:88,active_ids:[88],guo_buyer:email,guo_policy:'GUO-PRIVACY-1'});
+    if(!privacyFixture)return Response.json({type:'ir.actions.client',tag:'reload'});
+    if(guo_purpose!=='read')privacyFixture[guo_purpose]=guo_enabled;
+    else assert.equal(guo_enabled,undefined);
+    return Response.json({type:'ir.actions.client',tag:'guo_privacy_v1',params:{...privacyFixture,internal:'must not leak'}});
   }
   if(path==='sale.order/search_read'){
     assert.deepEqual(data.domain[0],['partner_id','=',88]);
@@ -146,6 +156,8 @@ test('Standalone registration, session and profile only contain public fields',a
   assert.equal((await request('register',user)).status,409);
   assert.equal((await read(admin+'; '+session,true)).status,403);
   assert.equal((await request('receive',{ref:'S00044'},session)).status,403);
+  assert.equal((await request('privacy',{},session)).status,403);
+  assert.equal((await request('privacy-set',{purpose:'offers',enabled:true},session)).status,403);
   const edit=await request('edit',{name:'Tên người mua',phone:'0901234567',address:'Đường thử nghiệm',email:'other@example.test',verified:true},session);
   assert.equal(edit.status,200);
   const profile=(await (await read(session)).json()).profile;
@@ -182,6 +194,39 @@ test('Inbox proof is bound to the browser, purpose and session and cannot be rep
   assert.equal((await read(session,true)).status,401);
   assert.equal((await request('verify',{email,code},verified+'; '+proof)).status,400);
 });
+test('Private choices are independent, verified, strictly typed and never inferred from GA',async()=>{
+  const send=(body,who=verified)=>request('privacy-set',body,who);
+  const get=()=>request('privacy',{},verified);
+  const change={purpose:'offers',enabled:true};
+  const count=calls.length;
+  assert.equal((await send(change,admin)).status,401);
+  assert.equal((await request('privacy-set',change,verified,'https://wrong.example')).status,403);
+  for(const invalid of [{...change,email},{...change,partner_id:88},{...change,enabled:'true'},
+    {...change,purpose:'analytics'},{purpose:'personalize'}, {...change,ids:[916]}])
+    assert.equal((await send(invalid)).status,400);
+  assert.equal(calls.length,count);
+  const off={personalize:false,offers:false};
+  assert.deepEqual(await (await get()).json(),{privacy:off});
+  const saved=contacts;
+  contacts=[{id:88,name:'Buyer',email}];
+  try{
+    privacyFixture={...off};
+    assert.deepEqual(await (await get()).json(),{privacy:off});
+    for(const [purpose,enabled,personalize,offers] of [
+      ['offers',true,false,true],['personalize',true,true,true],
+      ['personalize',false,false,true],['offers',false,false,false]]){
+      const r=await send({purpose,enabled});
+      assert.match(r.headers.get('cache-control'),/no-store/);
+      assert.deepEqual(await r.json(),{privacy:{personalize,offers}});
+    }
+    privacyFixture=undefined;
+    assert.equal((await send(change)).status,503);
+    contacts.push({id:89,name:'Other',email});
+    assert.equal((await send(change)).status,503);
+    assert.equal(calls.at(-1).path,'res.partner/search_read');
+    assert.ok(calls.slice(count).every(c=>['res.partner/search_read','ir.actions.server/run'].includes(c.path)));
+  }finally{contacts=saved;privacyFixture=undefined;}
+});
 test('Read only the unique buyer and exclude employee metadata, ambiguous matches and unrelated orders',async()=>{
   assert.equal((await (await read(verified,true)).json()).history.orders.length,0);
   contacts=[{email,id:88,name:'Buyer'}];
@@ -199,7 +244,7 @@ test('Read only the unique buyer and exclude employee metadata, ambiguous matche
 test('Only a verified buyer can acknowledge their own completed web shipment without an active return',async()=>{
   const saved=contacts,ref='S00044';
   const send=(data={ref},who=verified)=>request('receive',data,who);
-  const count=()=>calls.filter(c=>c.path==='ir.actions.server/run'&&!c.data.context.guo_request_return).length;
+  const count=()=>calls.filter(c=>c.path==='ir.actions.server/run'&&c.data.ids[0]===897&&!c.data.context.guo_request_return).length;
   const order={id:9001,name:ref,x_guo_web_ref:'GUO-ABCDEF1234567890',state:'sale',delivery_status:'full',
     x_guo_confirm_email:email,x_guo_flow:'Đã giao',x_guo_arrived_at:'2026-12-30 01:25:00',partner_id:[88,'Buyer'],x_guo_received_at:false};
   contacts=[{email,id:88,name:'Buyer'}];

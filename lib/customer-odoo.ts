@@ -132,6 +132,28 @@ async function verifiedBuyer(profile:Profile){
   if(typeof partner!=='number'||!Number.isSafeInteger(partner)||partner<=0)throw new Error('Invalid customer');
   return partner;
 }
+// The storefront chooses neither a contact id nor a server action. Reading does not
+// create a plan. An explicit change can repair a missing directory link.
+export async function accountPrivacy(profile:Profile,change?:{purpose:'personalize'|'offers';enabled:boolean}){
+  if(!profile.verified||!process.env.ODOO_CUSTOMER_API_KEY?.trim())throw Error('Verification required');
+  let partner=await verifiedBuyer(profile);
+  if(!partner&&change){
+    if(await linkCustomer(profile)==='conflict')throw Error('Ambiguous customer');
+    partner=await verifiedBuyer(profile);
+    if(!partner)throw Error('Customer unavailable');
+  }
+  if(!partner)return {personalize:false,offers:false};
+  const result=await call('ir.actions.server','run',{ids:[916],context:{
+    active_model:'res.partner',active_id:partner,active_ids:[partner],guo_buyer:profile.email,
+    guo_policy:'GUO-PRIVACY-1',guo_purpose:change?.purpose??'read',
+    ...(change?{guo_enabled:change.enabled}:{})
+  }});
+  const choices=result?.params;
+  if(result?.type!=='ir.actions.client'||result.tag!=='guo_privacy_v1'||
+    typeof choices?.personalize!=='boolean'||typeof choices?.offers!=='boolean'||
+    (change&&choices[change.purpose]!==change.enabled))throw Error('Privacy unavailable');
+  return {personalize:choices.personalize as boolean,offers:choices.offers as boolean};
+}
 const webPurchase=(o:Row)=>/^GUO-[A-F0-9]{16}$/.test(str(o.x_guo_web_ref))&&!!saleNumber(o.name);
 function mayReceive(o:Row,profile:Profile){
   return webPurchase(o)&&o.state==='sale'&&o.delivery_status==='full'&&o.x_guo_flow==='Đã giao'&&!!str(o.x_guo_arrived_at)&&
